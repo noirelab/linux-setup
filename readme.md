@@ -58,7 +58,7 @@ The installer walks you through each section with y/n prompts.
 | **Nerd Fonts** | FiraCode + JetBrains Mono (Arch via pacman, Debian downloaded manually) |
 | **OpenCode** | AI assistant CLI — installed via `curl` + config deployed from repo |
 | **OpenCode SEO** | 25 SEO sub-skills — site audits, technical SEO, schema, content (E-E-A-T), GEO/AI search, backlinks, local SEO, maps, e-commerce, Google APIs, SPA-aware rendering |
-| **Claude Code** | CLI installed via `curl`, then 210 skills, hooks, agents, commands and `settings.json` restored from the repo |
+| **Claude Code** | CLI installed via `curl`, then `~/.agents` rules (linked into Claude, Codex and opencode), active and parked skills, hooks, agents, commands and `settings.json` restored from the repo |
 | **Claude shortcuts** | `cc` runs `claude --dangerously-skip-permissions`; `cc2` does the same with `CLAUDE_CONFIG_DIR=~/.claude-conta2`, a second Claude account with its own login and usage. Defined for fish (`config.fish` abbr + `functions/cc2.fish`) and bash (`.bashrc`) |
 | **Claude plugins** | 11 plugins re-installed from their marketplaces (claude-mem, ponytail, caveman, figma, stripe, vercel, 21st, ui-ux-pro-max, rust-analyzer-lsp, mattpocock-skills, telegram) |
 | **claude-preview** | [noirelab/claude-preview](https://github.com/noirelab/claude-preview): a kitty split next to Claude Code that previews the PDFs, decks, images, diagrams and dev server pages it makes. Cloned to `~/claude-preview`, updated on rerun |
@@ -125,9 +125,11 @@ mint-setup/
     │   ├── fish/         # config.fish + functions/ + conf.d/ + fish_variables
     │   ├── kitty/        # kitty.conf + theme
     │   ├── tmux/         # tmux.conf
-    │   ├── claude/       # Claude Code: CLAUDE.md, settings.json, hooks/, agents/,
-    │   │                 #   commands/, skills/ (205), plugins/ (manifests only),
-    │   │                 #   external-skills.json (gstack pin)
+    │   ├── agents/       # ~/.agents: AGENTS.md (global rules for Claude, Codex,
+    │   │                 #   opencode), web.md, security.md. Memory is not versioned
+    │   ├── claude/       # Claude Code: settings.json, hooks/, agents/, commands/,
+    │   │                 #   skills/ (active), skills-off/ (parked), plugins/
+    │   │                 #   (manifests only), external-skills.json (gstack pin)
     │   ├── opencode/     # ~/.config/opencode — config, agents, plugins, commands, skills
     │   ├── opencode_home/# ~/.opencode — npm/ECC install root (skills, tools, prompts)
     │   ├── vscode/       # VS Code User: settings, keybindings, mcp, snippets
@@ -276,8 +278,9 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.config/fish/` | `configs/common/fish/` (config, functions, conf.d, variables) |
 | `~/.bashrc` | `configs/common/.bashrc` |
 | `~/.tmux.conf` | `configs/common/tmux/` |
-| `~/.claude/{CLAUDE.md,settings.json}` | `configs/common/claude/` |
-| `~/.claude/{hooks,agents,commands,skills}/` | `configs/common/claude/` |
+| `~/.agents/*.md` (CLAUDE.md, Codex and opencode `AGENTS.md` link here) | `configs/common/agents/` |
+| `~/.claude/settings.json` | `configs/common/claude/` |
+| `~/.claude/{hooks,agents,commands,skills,skills-off}/` | `configs/common/claude/` |
 | `~/.claude/plugins/*.json` | `configs/common/claude/plugins/` (manifests only) |
 | `~/.config/opencode/` | `configs/common/opencode/` (MCP headers redacted) |
 | `~/.opencode/` | `configs/common/opencode_home/` |
@@ -329,7 +332,7 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **Secrets are redacted** — `save_profile.sh` rewrites every MCP header value in `opencode.json` to `REPLACE_ME`. Fill them back in after running `setup.sh`. `~/.claude/settings.local.json` is never copied.
 - **Large skills are pinned, not vendored** — `gstack` is cloned from `github.com/garrytan/gstack` at the commit recorded in `configs/common/claude/external-skills.json`; the SEO skill comes from `install-opencode-seo.sh`.
 - **Nava hub plugin**: hand-written Luau plugin in `configs/arch/noctalia/plugins/hub/`, only backed up here. The calendar reads Google Calendar through the secret iCal address of each calendar, one per line in `~/.config/noctalia/gcal.urls`, created by hand (Google Calendar > Settings > calendar > "Secret address in iCal format"). That file is in `.gitignore` and must never be committed, since the address gives read access to the calendar. `gcal.py` caches each feed in `~/.cache/noctalia-hub` for 10 minutes and needs `python-recurring-ical-events`, installed by `setup.sh`. Without the file the calendar just shows no events.
-- **Second Claude account (`cc2`)**: `~/.claude-conta2` is not versioned. On a new machine run `cc2` once and log in with the second account; the Noctalia `claude-usage` plugin reads `~/.claude-conta2/.credentials.json` to show its usage. Section 7 links `CLAUDE.md`, every skill in `~/.claude/skills` and the home-folder memory into `~/.claude-conta2`, so both accounts follow the same rules and skills; log in with `cc2` before running it, or rerun it after. Plugins from the manifests are installed in both accounts; `settings.json` stays per account. Both shortcuts skip permission prompts, so use them only in trusted directories.
+- **Second Claude account (`cc2`)**: `~/.claude-conta2` is not versioned. On a new machine run `cc2` once and log in with the second account; the Noctalia `claude-usage` plugin reads `~/.claude-conta2/.credentials.json` to show its usage. Section 7 links `CLAUDE.md` and every skill in `~/.claude/skills` into `~/.claude-conta2` and points its `autoMemoryDirectory` at `~/.agents/memory`, so both accounts follow the same rules and skills; log in with `cc2` before running it, or rerun it after. Plugins from the manifests are installed in both accounts; `settings.json` stays per account. Both shortcuts skip permission prompts, so use them only in trusted directories.
 - **Telegram `/tg`**: the `telegram` plugin is installed but kept **disabled** on purpose. Its server runs in every session where it is enabled and kills the previous bot, so any new window would steal the bot. `handoff.sh` enables it only for the `claude-tg` tmux session, with the same account, model and permission mode as the session it came from. The bot token lives in `~/.claude/channels/telegram/.env` (mode 600) and is never versioned: create a bot with @BotFather, put the token in `/tmp/telegram-token.txt` with `nano`, run `~/.claude/skills/tg/set-token.sh`, then run `/tg sair` once and pair with `/telegram:access pair <code>` + `/telegram:access policy allowlist`. `cc2` shares the skill and the bot state through symlinks in `~/.claude-conta2`, so log in with `cc2` before running section 7, or rerun it after. Whoever controls the paired Telegram account can run commands on this machine without prompts, so keep two-step verification on.
 - **Claude plugins** — restored with `claude plugin marketplace add` + `claude plugin install`, driven by the two manifest JSONs. The ~770M plugin cache is re-downloaded, not stored.
 - **chico** — `Super+\` POSTs to `/run/user/1000/chico-trigger.sock`; `chico.service` is started from the Hyprland autostart chain (needs `WAYLAND_DISPLAY` in the systemd user env first).

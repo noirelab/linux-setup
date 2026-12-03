@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/devex-review/SKILL.md

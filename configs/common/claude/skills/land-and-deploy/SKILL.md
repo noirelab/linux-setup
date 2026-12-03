@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/land-and-deploy/SKILL.md

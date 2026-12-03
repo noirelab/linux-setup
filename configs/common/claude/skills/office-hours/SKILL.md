@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/office-hours/SKILL.md

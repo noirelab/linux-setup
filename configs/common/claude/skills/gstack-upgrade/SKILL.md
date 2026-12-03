@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/gstack-upgrade/SKILL.md

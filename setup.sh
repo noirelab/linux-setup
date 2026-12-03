@@ -280,9 +280,23 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
 
     mkdir -p ~/.claude/skills ~/.claude/hooks
 
-    [ -f "$CLAUDE_SRC/CLAUDE.md" ]     && cp "$CLAUDE_SRC/CLAUDE.md" ~/.claude/CLAUDE.md
+    # Global agent rules: one AGENTS.md in ~/.agents, linked into every agent.
+    # Memory lives in ~/.agents/memory (settings.json autoMemoryDirectory) and
+    # is not versioned; copy it from the old machine if you want it back.
+    AGENTS_SRC="$SCRIPT_DIR/configs/common/agents"
+    if [ -d "$AGENTS_SRC" ]; then
+        mkdir -p ~/.agents/memory ~/.codex ~/.config/opencode
+        cp "$AGENTS_SRC/"*.md ~/.agents/
+        for link in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.config/opencode/AGENTS.md; do
+            # keep a hand-written file instead of silently replacing it
+            [ -f "$link" ] && [ ! -L "$link" ] && mv "$link" "$link.bak" && echo "    - $link moved to $link.bak"
+            ln -sfn ~/.agents/AGENTS.md "$link"
+        done
+        [ -f ~/.agents/memory/MEMORY.md ] || printf '# Memória\n\n' > ~/.agents/memory/MEMORY.md
+        echo "    - ~/.agents rules linked into Claude, Codex and opencode."
+    fi
     [ -f "$CLAUDE_SRC/settings.json" ] && cp "$CLAUDE_SRC/settings.json" ~/.claude/settings.json
-    for d in hooks agents commands skills; do
+    for d in hooks agents commands skills skills-off; do
         [ -d "$CLAUDE_SRC/$d" ] && mkdir -p ~/.claude/$d && cp -r "$CLAUDE_SRC/$d/"* ~/.claude/$d/ 2>/dev/null
     done
     chmod +x ~/.claude/hooks/* 2>/dev/null
@@ -326,20 +340,27 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
         echo "    - Telegram /tg skill ready (plugin enabled only in the claude-tg session)."
     fi
 
-    # Second account (cc2): share CLAUDE.md, every skill and the home-folder
-    # memory with the main account through symlinks, so a skill or memory
-    # added once works in both. Skills are linked one by one because
-    # ~/.claude-conta2/skills/synced belongs to Claude Code itself.
+    # Second account (cc2): share CLAUDE.md, every skill and the memory with
+    # the main account, so a skill or memory added once works in both. Skills
+    # are linked one by one because ~/.claude-conta2/skills/synced belongs to
+    # Claude Code itself; links to skills parked in skills-off are dropped.
     if [ -d ~/.claude-conta2 ]; then
-        mkdir -p ~/.claude-conta2/skills ~/.claude/projects/-home-noirelab/memory ~/.claude-conta2/projects/-home-noirelab
+        mkdir -p ~/.claude-conta2/skills
         ln -sfn ~/.claude/CLAUDE.md ~/.claude-conta2/CLAUDE.md
+        find ~/.claude-conta2/skills -maxdepth 1 -xtype l -delete
         for s in ~/.claude/skills/*; do
             [ -e ~/.claude-conta2/skills/"$(basename "$s")" ] || ln -s "$s" ~/.claude-conta2/skills/
         done
-        M2=~/.claude-conta2/projects/-home-noirelab/memory
-        [ -e "$M2" ] || ln -s ~/.claude/projects/-home-noirelab/memory "$M2"
-        [ -L "$M2" ] || echo -e "${YELLOW}    ! cc2 has its own memory folder at $M2; merge it into ~/.claude/projects/-home-noirelab/memory and rerun${NC}"
-        echo "    - cc2 shares CLAUDE.md, skills and memory with the main account."
+        S2=~/.claude-conta2/settings.json
+        [ -f "$S2" ] || echo '{}' > "$S2"
+        if command -v jq &> /dev/null \
+            && jq --arg d "$HOME/.agents/memory" '.autoMemoryDirectory = $d' "$S2" > "$S2.tmp"; then
+            mv "$S2.tmp" "$S2"
+            echo "    - cc2 shares CLAUDE.md, skills and ~/.agents/memory with the main account."
+        else
+            rm -f "$S2.tmp"
+            echo -e "${YELLOW}    ! cc2: set autoMemoryDirectory to $HOME/.agents/memory in $S2 by hand (jq missing or invalid JSON)${NC}"
+        fi
     fi
 
     # gstack lives in its own git repo (too large to vendor here).

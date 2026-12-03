@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/ios-design-review/SKILL.md

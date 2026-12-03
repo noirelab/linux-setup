@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/plan-ceo-review/SKILL.md

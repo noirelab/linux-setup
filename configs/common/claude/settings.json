@@ -1,5 +1,10 @@
 {
-  "model": "opus[1m]",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false,
+  "model": "opus",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -19,6 +24,15 @@
             "type": "command",
             "command": "if [ -f '/home/noirelab/.orca/agent-hooks/claude-hook.sh' ] && [ -r '/home/noirelab/.orca/agent-hooks/claude-hook.sh' ] && [ -x '/home/noirelab/.orca/agent-hooks/claude-hook.sh' ]; then /bin/sh '/home/noirelab/.orca/agent-hooks/claude-hook.sh'; else { command -p cat 2>/dev/null || cat; } >/dev/null 2>&1 || :; fi",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"/home/noirelab/claude-hop/hop-hook.sh\"",
+            "timeout": 5
           }
         ]
       }
@@ -133,17 +147,17 @@
     "command": "bash /home/noirelab/.claude/plugins/cache/ponytail/ponytail/*/hooks/ponytail-statusline.sh"
   },
   "enabledPlugins": {
-    "claude-mem@thedotmack": true,
-    "ui-ux-pro-max@ui-ux-pro-max-skill": true,
+    "ui-ux-pro-max@ui-ux-pro-max-skill": false,
     "figma@claude-plugins-official": false,
     "ponytail@ponytail": true,
     "vercel@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "caveman@caveman": true,
-    "stripe@claude-plugins-official": true,
-    "21st@21st": true,
-    "mattpocock-skills@claude-plugins-official": true,
-    "telegram@claude-plugins-official": false
+    "caveman@caveman": false,
+    "stripe@claude-plugins-official": false,
+    "21st@21st": false,
+    "ecc@ecc": false,
+    "telegram@claude-plugins-official": false,
+    "watch@claude-video": true
   },
   "extraKnownMarketplaces": {
     "claude-market": {
@@ -187,14 +201,37 @@
         "source": "github",
         "repo": "21st-dev/claude-code-plugin"
       }
+    },
+    "ecc": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/affaan-m/ECC.git"
+      }
+    },
+    "claude-video": {
+      "source": {
+        "source": "github",
+        "repo": "bradautomates/claude-video"
+      }
     }
   },
   "language": "portuguese",
   "effortLevel": "high",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-sonnet-5-5": {
+      "effortLevel": "medium"
+    }
+  },
+  "pluginConfigs": {},
   "voice": {
     "enabled": true,
     "mode": "hold"
   },
+  "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "voiceEnabled": true
+  "voiceEnabled": true,
+  "autoMemoryDirectory": "/home/noirelab/.agents/memory"
 }

@@ -1,54 +1,24 @@
 {
   "version": 2,
   "plugins": {
-    "claude-mem@thedotmack": [
-      {
-        "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/thedotmack/claude-mem/15.16.0",
-        "version": "15.16.0",
-        "installedAt": "2026-07-26T15:08:32.173Z",
-        "lastUpdated": "2026-11-11T01:11:28.038Z",
-        "gitCommitSha": "1f979cd67dd4e7450443bea326b6eec1a9f987f2"
-      }
-    ],
     "ui-ux-pro-max@ui-ux-pro-max-skill": [
       {
         "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/ui-ux-pro-max-skill/ui-ux-pro-max/2.11.0",
-        "version": "2.11.0",
-        "installedAt": "2026-07-28T23:24:03.960Z",
-        "lastUpdated": "2026-07-28T23:24:03.960Z",
-        "gitCommitSha": "4857a2c5ef989794751a0f66b8545a4a49566286"
-      }
-    ],
-    "figma@claude-plugins-official": [
-      {
-        "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/figma/2.2.157",
-        "version": "2.2.157",
-        "installedAt": "2026-07-30T21:37:04.654Z",
-        "lastUpdated": "2026-10-15T11:09:02.657Z",
-        "gitCommitSha": "f2789420e7e8b4e2465dfeb1e12e1fc6a31397e5"
+        "installPath": "/home/noirelab/.claude/plugins/cache/ui-ux-pro-max-skill/ui-ux-pro-max/2.13.0",
+        "version": "2.13.0",
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-08-19T01:01:13.563Z",
+        "gitCommitSha": "8a1a6d857332da32252d77365da90c3f6293b47b"
       }
     ],
     "ponytail@ponytail": [
       {
         "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/ponytail/ponytail/4.8.4",
-        "version": "4.8.4",
-        "installedAt": "2026-07-31T12:41:41.668Z",
-        "lastUpdated": "2026-07-31T12:41:41.668Z",
-        "gitCommitSha": "16f29800fd2681bdf24f3eb4ccffe38be3baec6b"
-      }
-    ],
-    "vercel@claude-plugins-official": [
-      {
-        "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/vercel/0.50.0",
-        "version": "0.50.0",
-        "installedAt": "2026-07-31T18:48:27.532Z",
-        "lastUpdated": "2026-09-22T21:02:45.137Z",
-        "gitCommitSha": "882e66c2698689324c341b7bb8fd8beb92c27bf6"
+        "installPath": "/home/noirelab/.claude/plugins/cache/ponytail/ponytail/4.9.0",
+        "version": "4.9.0",
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-08-19T01:01:13.563Z",
+        "gitCommitSha": "2ed6c52c9d7e5e56942508591085fd45dea277d3"
       }
     ],
     "rust-analyzer-lsp@claude-plugins-official": [
@@ -56,18 +26,18 @@
         "scope": "user",
         "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/rust-analyzer-lsp/1.0.0",
         "version": "1.0.0",
-        "installedAt": "2026-08-04T22:22:28.332Z",
-        "lastUpdated": "2026-08-04T22:22:28.332Z"
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-08-19T01:01:13.563Z"
       }
     ],
     "caveman@caveman": [
       {
         "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/caveman/caveman/ec83e5bace4c",
-        "version": "ec83e5bace4c",
-        "installedAt": "2026-08-05T14:13:50.141Z",
-        "lastUpdated": "2026-08-05T14:13:50.141Z",
-        "gitCommitSha": "ec83e5bace4c20484d704dea21e12fc4eb94e9aa"
+        "installPath": "/home/noirelab/.claude/plugins/cache/caveman/caveman/9e4356e717f0",
+        "version": "9e4356e717f0",
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-08-19T01:01:13.563Z",
+        "gitCommitSha": "9e4356e717f0ec0030ee51ad169c0a41cd239d59"
       }
     ],
     "stripe@claude-plugins-official": [
@@ -75,8 +45,8 @@
         "scope": "user",
         "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/stripe/0.11.17",
         "version": "0.11.17",
-        "installedAt": "2026-08-10T13:57:12.429Z",
-        "lastUpdated": "2026-10-20T19:51:38.156Z",
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-10-21T13:50:16.724Z",
         "gitCommitSha": "deae744bc0cbf6034b4b6f22f51c690b71a4e779"
       }
     ],
@@ -85,29 +55,47 @@
         "scope": "user",
         "installPath": "/home/noirelab/.claude/plugins/cache/21st/21st/0.4.0",
         "version": "0.4.0",
-        "installedAt": "2026-08-10T14:17:48.861Z",
-        "lastUpdated": "2026-08-10T14:17:48.861Z",
+        "installedAt": "2026-08-19T01:01:13.563Z",
+        "lastUpdated": "2026-08-19T01:01:13.563Z",
         "gitCommitSha": "887200a32152ad2a4af240d4ebb2f2da631f1c23"
       }
     ],
-    "mattpocock-skills@claude-plugins-official": [
+    "ecc@ecc": [
       {
         "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/mattpocock-skills/1.3.1",
-        "version": "1.3.1",
-        "installedAt": "2026-08-19T15:51:40.238Z",
-        "lastUpdated": "2026-10-16T01:26:42.853Z",
-        "gitCommitSha": "49dd158d1076134a641b33efb035946536778336"
+        "installPath": "/home/noirelab/.claude/plugins/cache/ecc/ecc/2.2.3",
+        "version": "2.2.3",
+        "installedAt": "2026-10-04T20:55:45.103Z",
+        "lastUpdated": "2026-10-04T20:55:45.103Z",
+        "gitCommitSha": "ef648e01899ba3e8dc6371642deaaf64b4477775"
+      },
+      {
+        "scope": "project",
+        "projectPath": "/home/noirelab/ab/with-ecc",
+        "installPath": "/home/noirelab/.claude/plugins/cache/ecc/ecc/2.2.3",
+        "version": "2.2.3",
+        "installedAt": "2026-10-04T21:06:55.905Z",
+        "lastUpdated": "2026-10-04T21:06:55.905Z",
+        "gitCommitSha": "ef648e01899ba3e8dc6371642deaaf64b4477775"
+      },
+      {
+        "scope": "project",
+        "projectPath": "/home/noirelab/ab2/with-ecc",
+        "installPath": "/home/noirelab/.claude/plugins/cache/ecc/ecc/2.2.3",
+        "version": "2.2.3",
+        "installedAt": "2026-10-04T21:27:15.256Z",
+        "lastUpdated": "2026-10-04T21:27:15.256Z",
+        "gitCommitSha": "ef648e01899ba3e8dc6371642deaaf64b4477775"
       }
     ],
-    "watch@claude-video": [
+    "vercel@claude-plugins-official": [
       {
         "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/claude-video/watch/0.2.0",
-        "version": "0.2.0",
-        "installedAt": "2026-09-23T18:19:50.699Z",
-        "lastUpdated": "2026-09-23T18:19:50.699Z",
-        "gitCommitSha": "83da59fa78c3eee9e20f515fe75c438bb5166efd"
+        "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/vercel/0.56.0",
+        "version": "0.56.0",
+        "installedAt": "2026-10-29T13:13:36.450Z",
+        "lastUpdated": "2026-11-23T20:19:09.157Z",
+        "gitCommitSha": "50af4780eed8b2f69bc2290d20c670744f1e739c"
       }
     ],
     "telegram@claude-plugins-official": [
@@ -115,9 +103,19 @@
         "scope": "user",
         "installPath": "/home/noirelab/.claude/plugins/cache/claude-plugins-official/telegram/0.0.7",
         "version": "0.0.7",
-        "installedAt": "2026-11-03T16:43:34.574Z",
-        "lastUpdated": "2026-11-03T16:43:34.574Z",
-        "gitCommitSha": "a7ba5b93db0c7c8d17f3f1d25853adca79598a1a"
+        "installedAt": "2026-11-11T13:56:05.078Z",
+        "lastUpdated": "2026-11-11T13:56:05.078Z",
+        "gitCommitSha": "43fd1f9db0941b2b83cb62268e35970d4a67c202"
+      }
+    ],
+    "watch@claude-video": [
+      {
+        "scope": "user",
+        "installPath": "/home/noirelab/.claude/plugins/cache/claude-video/watch/0.3.2",
+        "version": "0.3.2",
+        "installedAt": "2026-11-11T13:56:06.157Z",
+        "lastUpdated": "2026-11-11T13:56:06.157Z",
+        "gitCommitSha": "03ceb42f7fa2c4439aca01752118044baabffb8f"
       }
     ]
   }

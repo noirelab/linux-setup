@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>F4 Envio ao ERP</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root {
+    --ink: #1d2521; --muted: #5b665f; --line: #d5dcd7; --soft: #f3f6f4;
+    --green: #2f6b4f; --green-soft: #e3efe8; --amber: #9a6a12; --amber-soft: #fbf1dc;
+    --red: #a23b32; --red-soft: #f7e3e0; --blue: #2c5d8a; --blue-soft: #e2ecf5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Inter", "Noto Sans", "DejaVu Sans", sans-serif; color: var(--ink);
+         font-size: 10.5pt; line-height: 1.45; background: #fff; }
+  h1 { font-size: 23pt; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 14pt; margin: 0 0 8px; color: var(--green); }
+  h3 { font-size: 11pt; margin: 0 0 4px; }
+  p { margin: 0 0 8px; }
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+         color: var(--green); margin-bottom: 8px; }
+  .lead { font-size: 12pt; color: var(--muted); max-width: 150mm; }
+  section { margin-top: 20px; break-inside: avoid; }
+  .page-break { break-before: page; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; }
+  .oneliner { background: var(--green-soft); border: none; padding: 14px 16px; font-size: 11.5pt; margin-top: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .before { background: var(--red-soft); border: none; }
+  .after { background: var(--green-soft); border: none; }
+  .label { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .before .label { color: var(--red); } .after .label { color: var(--green); }
+  ul { margin: 0; padding-left: 18px; } li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.8pt; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .ok { color: var(--green); font-weight: 700; white-space: nowrap; }
+  .stat { font-size: 20pt; font-weight: 700; color: var(--green); line-height: 1; }
+  .stat-label { font-size: 9pt; color: var(--muted); margin-top: 4px; }
+  .q { border-left: 3px solid var(--amber); background: var(--amber-soft); border-radius: 0 6px 6px 0; padding: 8px 12px; margin-bottom: 7px; }
+  .q b { color: var(--amber); }
+  .gloss dt { font-weight: 700; } .gloss dd { margin: 0 0 6px; color: var(--muted); }
+  .gloss { columns: 2; column-gap: 18px; margin: 0; }
+  .gloss div { break-inside: avoid; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Inter", "Noto Sans", "DejaVu Sans", sans-serif; }
+  .foot { margin-top: 22px; font-size: 8.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+</style>
+</head>
+<body>
+
+<div class="tag">ABIGS IA · Tarefa F4 · outubro de 2026</div>
+<h1>Envio das notas fiscais para o ERP</h1>
+<p class="lead">Resumo do que foi feito na semana, em linguagem simples: o que o sistema faz agora, como ele se protege de erros e o que ainda depende de decisão.</p>
+
+<div class="card oneliner"><b>Em uma frase:</b> depois que a IA lê e confere uma nota fiscal, agora ela consegue entregar essa nota ao sistema de gestão da empresa (o ERP), receber de volta o número do registro e confirmar que tudo chegou certo.</div>
+
+<section>
+  <h2>Onde esta tarefa entra no caminho da nota</h2>
+  <p>As etapas anteriores (F2 e F3) já liam e conferiam a nota. Faltava a última ponte: levar o resultado até o ERP.</p>
+  <svg viewBox="0 0 720 150" role="img" aria-label="Caminho da nota: chega, IA lê, conferência, envio ao ERP, ERP registra">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b665f"/></marker></defs>
+    <g font-size="12">
+      <rect x="4" y="30" width="118" height="64" rx="8" fill="#f3f6f4" stroke="#d5dcd7"/>
+      <text x="63" y="57" text-anchor="middle" font-weight="700" fill="#1d2521">Nota fiscal</text>
+      <text x="63" y="75" text-anchor="middle" fill="#5b665f">XML ou PDF</text>
+
+      <rect x="150" y="30" width="118" height="64" rx="8" fill="#f3f6f4" stroke="#d5dcd7"/>
+      <text x="209" y="57" text-anchor="middle" font-weight="700" fill="#1d2521">IA lê a nota</text>
+      <text x="209" y="75" text-anchor="middle" fill="#5b665f">extrai os campos</text>
+
+      <rect x="296" y="30" width="118" height="64" rx="8" fill="#f3f6f4" stroke="#d5dcd7"/>
+      <text x="355" y="57" text-anchor="middle" font-weight="700" fill="#1d2521">Conferência</text>
+      <text x="355" y="75" text-anchor="middle" fill="#5b665f">máquina ou pessoa</text>
+
+      <rect x="442" y="22" width="130" height="80" rx="8" fill="#e3efe8" stroke="#2f6b4f" stroke-width="2"/>
+      <text x="507" y="54" text-anchor="middle" font-weight="700" fill="#2f6b4f">Envio ao ERP</text>
+      <text x="507" y="72" text-anchor="middle" fill="#2f6b4f">esta tarefa (F4)</text>
+
+      <rect x="600" y="30" width="116" height="64" rx="8" fill="#e2ecf5" stroke="#2c5d8a"/>
+      <text x="658" y="57" text-anchor="middle" font-weight="700" fill="#2c5d8a">ERP registra</text>
+      <text x="658" y="75" text-anchor="middle" fill="#2c5d8a">e devolve o nº</text>
+    </g>
+    <g stroke="#5b665f" stroke-width="1.6" marker-end="url(#a)">
+      <line x1="124" y1="62" x2="146" y2="62"/><line x1="270" y1="62" x2="292" y2="62"/>
+      <line x1="416" y1="62" x2="438" y2="62"/><line x1="574" y1="62" x2="596" y2="62"/>
+    </g>
+    <g font-size="10.5" fill="#5b665f">
+      <text x="209" y="128" text-anchor="middle">já existia (F2)</text>
+      <text x="355" y="128" text-anchor="middle">já existia (F3)</text>
+      <text x="507" y="128" text-anchor="middle" fill="#2f6b4f" font-weight="700">novo</text>
+    </g>
+  </svg>
+</section>
+
+<section>
+  <h2>O que mudou</h2>
+  <div class="grid2">
+    <div class="card before">
+      <div class="label">Antes</div>
+      <ul>
+        <li>Existia um rascunho de conexão com o ERP, mas ele apontava para um endereço que não existe no ERP real.</li>
+        <li>Usava um tipo de login diferente do que o ERP pede.</li>
+        <li>Nada era testado.</li>
+      </ul>
+    </div>
+    <div class="card after">
+      <div class="label">Agora</div>
+      <ul>
+        <li>A conexão segue o manual oficial da API do ERP (Swagger).</li>
+        <li>Login com usuário, senha e a "empresa" certa (tenant).</li>
+        <li>Envio, confirmação e registro do número do ERP funcionando.</li>
+        <li>Um endereço próprio na nossa API para pedir o envio de uma nota.</li>
+        <li>33 testes automáticos cobrindo os casos de sucesso e de erro.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="page-break"></div>
+
+<section style="margin-top:0">
+  <h2>Como o envio decide o que fazer</h2>
+  <p>Cada nota passa por quatro checagens antes e depois do envio. Se alguma falha, o sistema para e explica o motivo, sem mandar nada pela metade.</p>
+  <svg viewBox="0 0 720 560" role="img" aria-label="Fluxograma das decisões do envio">
+    <defs>
+      <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b665f"/></marker>
+    </defs>
+    <g font-size="12.5">
+      <rect x="250" y="6" width="220" height="40" rx="20" fill="#1d2521"/>
+      <text x="360" y="31" text-anchor="middle" fill="#fff" font-weight="700">Nota conferida chega</text>
+
+      <polygon points="360,70 470,112 360,154 250,112" fill="#fbf1dc" stroke="#9a6a12"/>
+      <text x="360" y="108" text-anchor="middle" font-weight="700" fill="#1d2521">A nota foi</text>
+      <text x="360" y="124" text-anchor="middle" font-weight="700" fill="#1d2521">aprovada?</text>
+      <rect x="520" y="90" width="190" height="44" rx="8" fill="#f7e3e0" stroke="#a23b32"/>
+      <text x="615" y="109" text-anchor="middle" fill="#a23b32" font-weight="700">Não envia</text>
+      <text x="615" y="125" text-anchor="middle" fill="#a23b32">ainda falta conferir</text>
+
+      <polygon points="360,180 470,222 360,264 250,222" fill="#fbf1dc" stroke="#9a6a12"/>
+      <text x="360" y="218" text-anchor="middle" font-weight="700" fill="#1d2521">O ERP já tem</text>
+      <text x="360" y="234" text-anchor="middle" font-weight="700" fill="#1d2521">esta nota?</text>
+      <rect x="520" y="200" width="190" height="44" rx="8" fill="#e2ecf5" stroke="#2c5d8a"/>
+      <text x="615" y="219" text-anchor="middle" fill="#2c5d8a" font-weight="700">Devolve o nº que já existe</text>
+      <text x="615" y="235" text-anchor="middle" fill="#2c5d8a">não cria cópia</text>
+
+      <polygon points="360,290 470,332 360,374 250,332" fill="#fbf1dc" stroke="#9a6a12"/>
+      <text x="360" y="328" text-anchor="middle" font-weight="700" fill="#1d2521">Fornecedor está</text>
+      <text x="360" y="344" text-anchor="middle" font-weight="700" fill="#1d2521">cadastrado?</text>
+      <rect x="520" y="310" width="190" height="44" rx="8" fill="#f7e3e0" stroke="#a23b32"/>
+      <text x="615" y="329" text-anchor="middle" fill="#a23b32" font-weight="700">Não envia</text>
+      <text x="615" y="345" text-anchor="middle" fill="#a23b32">pede cadastro ou correção</text>
+
+      <rect x="250" y="398" width="220" height="44" rx="8" fill="#e3efe8" stroke="#2f6b4f" stroke-width="2"/>
+      <text x="360" y="417" text-anchor="middle" fill="#2f6b4f" font-weight="700">Envia a nota ao ERP</text>
+      <text x="360" y="433" text-anchor="middle" fill="#2f6b4f">ERP cria o lançamento</text>
+
+      <polygon points="360,464 470,500 360,536 250,500" fill="#fbf1dc" stroke="#9a6a12"/>
+      <text x="360" y="496" text-anchor="middle" font-weight="700" fill="#1d2521">ERP confirma</text>
+      <text x="360" y="512" text-anchor="middle" font-weight="700" fill="#1d2521">a nota criada?</text>
+      <rect x="520" y="478" width="190" height="44" rx="8" fill="#e3efe8" stroke="#2f6b4f" stroke-width="2"/>
+      <text x="615" y="497" text-anchor="middle" fill="#2f6b4f" font-weight="700">Pronto: guarda o nº</text>
+      <text x="615" y="513" text-anchor="middle" fill="#2f6b4f">registro no ERP</text>
+      <rect x="10" y="478" width="200" height="44" rx="8" fill="#f7e3e0" stroke="#a23b32"/>
+      <text x="110" y="497" text-anchor="middle" fill="#a23b32" font-weight="700">Avisa para conferir</text>
+      <text x="110" y="513" text-anchor="middle" fill="#a23b32">antes de reenviar</text>
+    </g>
+    <g stroke="#5b665f" stroke-width="1.6" fill="none" marker-end="url(#b)">
+      <line x1="360" y1="46" x2="360" y2="67"/>
+      <line x1="360" y1="154" x2="360" y2="177"/>
+      <line x1="360" y1="264" x2="360" y2="287"/>
+      <line x1="360" y1="374" x2="360" y2="395"/>
+      <line x1="360" y1="442" x2="360" y2="461"/>
+      <line x1="470" y1="112" x2="517" y2="112"/>
+      <line x1="470" y1="222" x2="517" y2="222"/>
+      <line x1="470" y1="332" x2="517" y2="332"/>
+      <line x1="470" y1="500" x2="517" y2="500"/>
+      <line x1="250" y1="500" x2="213" y2="500"/>
+    </g>
+    <g font-size="11" font-weight="700">
+      <text x="476" y="105" fill="#a23b32">não</text><text x="366" y="170" fill="#2f6b4f">sim</text>
+      <text x="476" y="215" fill="#2c5d8a">sim</text><text x="366" y="280" fill="#2f6b4f">não</text>
+      <text x="476" y="325" fill="#a23b32">não</text><text x="366" y="390" fill="#2f6b4f">sim</text>
+      <text x="476" y="493" fill="#2f6b4f">sim</text><text x="222" y="493" fill="#a23b32">não</text>
+    </g>
+  </svg>
+  <p style="margin-top:6px"><b>Por que checar se o ERP "já tem esta nota"?</b> Se a internet cair no meio do envio, dá para mandar de novo sem medo: o sistema reconhece a nota pela chave de acesso e não cria uma cópia.</p>
+</section>
+
+<section>
+  <h2>Glossário rápido</h2>
+  <dl class="gloss">
+    <div><dt>ERP</dt><dd>Sistema de gestão da empresa, onde ficam notas, estoque e financeiro.</dd></div>
+    <div><dt>API</dt><dd>A "porta oficial" por onde um sistema conversa com outro.</dd></div>
+    <div><dt>Swagger</dt><dd>O manual da API do ERP: lista o que pode ser pedido e como.</dd></div>
+    <div><dt>Chave de acesso</dt><dd>Número de 44 dígitos que identifica cada nota fiscal no Brasil.</dd></div>
+    <div><dt>Tenant</dt><dd>Qual empresa cliente está sendo usada dentro do ERP.</dd></div>
+    <div><dt>Lançamento</dt><dd>O registro da nota dentro do ERP, antes de ser faturada.</dd></div>
+    <div><dt>Produção</dt><dd>O sistema real, com dados de verdade da empresa.</dd></div>
+    <div><dt>Homologação</dt><dd>Cópia do sistema feita só para testes.</dd></div>
+  </dl>
+</section>
+
+<div class="page-break"></div>
+
+<section style="margin-top:0">
+  <h2>Um ERP de mentira para testar sem risco</h2>
+  <p>O servidor do ERP que está documentado é o de <b>produção</b> da ABIGS, ou seja, o sistema que a empresa usa de verdade. Mandar nota de teste para lá criaria registros reais. Por isso foi criado um <b>ERP falso</b>, que roda no próprio computador e responde igual ao real.</p>
+  <svg viewBox="0 0 720 230" role="img" aria-label="Sistema envia para o ERP falso local; o ERP de produção fica bloqueado">
+    <defs>
+      <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2f6b4f"/></marker>
+    </defs>
+    <rect x="8" y="14" width="440" height="200" rx="12" fill="#f3f6f4" stroke="#d5dcd7" stroke-dasharray="5 4"/>
+    <text x="24" y="38" font-size="11" font-weight="700" fill="#5b665f">NO COMPUTADOR DO DESENVOLVEDOR</text>
+    <g font-size="12.5">
+      <rect x="30" y="72" width="160" height="80" rx="8" fill="#fff" stroke="#1d2521"/>
+      <text x="110" y="106" text-anchor="middle" font-weight="700" fill="#1d2521">Nosso sistema</text>
+      <text x="110" y="124" text-anchor="middle" fill="#5b665f">envia a nota</text>
+
+      <rect x="262" y="72" width="166" height="80" rx="8" fill="#e3efe8" stroke="#2f6b4f" stroke-width="2"/>
+      <text x="345" y="106" text-anchor="middle" font-weight="700" fill="#2f6b4f">ERP falso</text>
+      <text x="345" y="124" text-anchor="middle" fill="#2f6b4f">mesmas respostas</text>
+
+      <rect x="514" y="72" width="196" height="80" rx="8" fill="#f7e3e0" stroke="#a23b32"/>
+      <text x="612" y="106" text-anchor="middle" font-weight="700" fill="#a23b32">ERP de produção</text>
+      <text x="612" y="124" text-anchor="middle" fill="#a23b32">dados reais da empresa</text>
+    </g>
+    <line x1="192" y1="112" x2="258" y2="112" stroke="#2f6b4f" stroke-width="2" marker-end="url(#c)"/>
+    <path d="M110,152 L110,182 L560,182" fill="none" stroke="#a23b32" stroke-width="2" stroke-dasharray="6 5"/>
+    <g stroke="#a23b32" stroke-width="3"><line x1="566" y1="172" x2="586" y2="192"/><line x1="586" y1="172" x2="566" y2="192"/></g>
+    <text x="600" y="200" font-size="11" fill="#a23b32" font-weight="700">bloqueado</text>
+  </svg>
+  <div class="grid3" style="margin-top:10px">
+    <div class="card"><h3>Mesmo idioma</h3><p>Pede o mesmo login e responde com as mesmas mensagens de sucesso e de erro do ERP real.</p></div>
+    <div class="card"><h3>Travado no teste</h3><p>O sistema recusa qualquer endereço que não seja o ERP falso. Se alguém apontar para o ERP real, ele nem liga.</p></div>
+    <div class="card"><h3>Limite</h3><p>Ele confere o formato da nota, mas não aplica as regras fiscais do ERP de verdade.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>O que foi testado</h2>
+  <div class="grid3" style="margin-bottom:10px">
+    <div class="card"><div class="stat">33</div><div class="stat-label">testes automáticos do envio, todos passando</div></div>
+    <div class="card"><div class="stat">0</div><div class="stat-label">notas enviadas ao ERP de produção</div></div>
+    <div class="card"><div class="stat">2.304</div><div class="stat-label">testes do projeto inteiro passando</div></div>
+  </div>
+  <table>
+    <tr><th>Situação testada</th><th>O que o sistema faz</th><th>Resultado</th></tr>
+    <tr><td>Nota aprovada, fornecedor cadastrado</td><td>Envia, confirma e guarda o número do ERP</td><td class="ok">Passou</td></tr>
+    <tr><td>Mesma nota enviada duas vezes</td><td>Devolve o número da primeira, sem duplicar</td><td class="ok">Passou</td></tr>
+    <tr><td>Nota que ainda precisa de conferência</td><td>Recusa e não manda nada</td><td class="ok">Passou</td></tr>
+    <tr><td>Fornecedor sem cadastro no ERP</td><td>Para e pede cadastro ou correção</td><td class="ok">Passou</td></tr>
+    <tr><td>ERP recusa a nota (dado inválido)</td><td>Mostra a mensagem que o ERP mandou</td><td class="ok">Passou</td></tr>
+    <tr><td>Senha errada</td><td>Avisa que o login falhou</td><td class="ok">Passou</td></tr>
+    <tr><td>Valor que não é número (ex.: "abc")</td><td>Recusa em vez de mandar valor errado</td><td class="ok">Passou</td></tr>
+    <tr><td>Dado da nota tentando "desviar" o endereço</td><td>Bloqueia antes de consultar o ERP</td><td class="ok">Passou</td></tr>
+    <tr><td>Sistema apontado para um ERP de verdade</td><td>Recusa e não liga</td><td class="ok">Passou</td></tr>
+  </table>
+</section>
+
+<div class="page-break"></div>
+
+<section style="margin-top:0">
+  <h2>Cuidados que o sistema segue</h2>
+  <div class="grid2">
+    <div class="card"><h3>A IA nunca mexe no banco do ERP</h3><p>Ela só entrega a nota pela porta oficial (a API). Quem grava é sempre o próprio ERP.</p></div>
+    <div class="card"><h3>A IA nunca fatura a nota</h3><p>O envio cria o lançamento, mas fechar a nota (faturar) continua sendo decisão de uma pessoa.</p></div>
+    <div class="card"><h3>Senha protegida</h3><p>A senha do ERP fica escondida e não aparece em registros do sistema nem em mensagens de erro.</p></div>
+    <div class="card"><h3>Dados pessoais fora do registro</h3><p>CNPJ e CPF não vão para o log do sistema.</p></div>
+    <div class="card"><h3>Sem arredondar dinheiro</h3><p>Um valor que perderia casas decimais no envio é recusado, em vez de ir arredondado.</p></div>
+    <div class="card"><h3>Regras do projeto atualizadas</h3><p>O arquivo de regras agora diz que o envio cria lançamento real e que, por enquanto, só o ERP de teste é permitido.</p></div>
+  </div>
+</section>
+
+
+<section>
+  <h2>Limitação conhecida: duas pessoas enviando ao mesmo tempo</h2>
+  <p>Antes de enviar, o sistema pergunta ao ERP se ele já tem a nota. Isso evita cópia quando alguém reenvia depois de uma falha. Mas se duas pessoas enviarem <b>a mesma nota no mesmo instante</b>, as duas perguntas podem chegar antes de qualquer envio:</p>
+  <svg viewBox="0 0 720 250" role="img" aria-label="Linha do tempo: duas pessoas perguntam se a nota existe, ambas ouvem não, ambas enviam, o ERP fica com duas notas">
+    <defs><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b665f"/></marker></defs>
+    <g font-size="12">
+      <rect x="10" y="20" width="120" height="36" rx="8" fill="#e2ecf5" stroke="#2c5d8a"/>
+      <text x="70" y="43" text-anchor="middle" font-weight="700" fill="#2c5d8a">Pessoa A</text>
+      <rect x="10" y="150" width="120" height="36" rx="8" fill="#fbf1dc" stroke="#9a6a12"/>
+      <text x="70" y="173" text-anchor="middle" font-weight="700" fill="#9a6a12">Pessoa B</text>
+      <rect x="580" y="78" width="130" height="50" rx="8" fill="#f7e3e0" stroke="#a23b32"/>
+      <text x="645" y="99" text-anchor="middle" font-weight="700" fill="#a23b32">ERP: 2 notas</text>
+      <text x="645" y="116" text-anchor="middle" fill="#a23b32">iguais</text>
+    </g>
+    <g stroke="#d5dcd7" stroke-width="2"><line x1="140" y1="38" x2="560" y2="38"/><line x1="140" y1="168" x2="560" y2="168"/></g>
+    <g font-size="11.5" fill="#1d2521">
+      <circle cx="200" cy="38" r="6" fill="#2c5d8a"/><text x="200" y="68" text-anchor="middle">1. "Já existe?"</text><text x="200" y="83" text-anchor="middle" fill="#5b665f">ERP: não</text>
+      <circle cx="290" cy="168" r="6" fill="#9a6a12"/><text x="290" y="198" text-anchor="middle">2. "Já existe?"</text><text x="290" y="213" text-anchor="middle" fill="#5b665f">ERP: não</text>
+      <circle cx="390" cy="38" r="6" fill="#2c5d8a"/><text x="390" y="68" text-anchor="middle">3. Envia</text>
+      <circle cx="480" cy="168" r="6" fill="#9a6a12"/><text x="480" y="198" text-anchor="middle">4. Envia</text>
+    </g>
+    <g stroke="#5b665f" stroke-width="1.6" fill="none" marker-end="url(#d)">
+      <path d="M396,44 C470,60 520,80 576,96"/>
+      <path d="M486,162 C520,145 545,125 576,112"/>
+    </g>
+    <text x="10" y="242" font-size="11" fill="#5b665f">Tempo corre da esquerda para a direita.</text>
+  </svg>
+  <div class="grid2" style="margin-top:8px">
+    <div class="card"><h3>Hoje o risco é baixo</h3><p>Ainda não há botão de envio na tela, e o envio só fala com o ERP de teste.</p></div>
+    <div class="card"><h3>Quem resolve é o ERP</h3><p>Se o ERP recusar uma nota com chave de acesso repetida, a segunda tentativa falha e não há cópia. Precisamos confirmar isso com o responsável pelo ERP.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>O que ainda depende de decisão</h2>
+  <p>Estes pontos não são técnicos: precisam de resposta do time ou do responsável pelo ERP.</p>
+  <div class="q"><b>1. Filial, tipo de documento e operação.</b> O ERP exige essas três informações, mas a nota fiscal não traz nenhuma delas. Hoje elas vêm de uma configuração fixa. De onde devem vir?</div>
+  <div class="q"><b>2. Produto de cada item.</b> O ERP tem um código próprio para cada produto. Buscar pelo código fiscal (NCM) pode trazer mais de um produto. Como escolher?</div>
+  <div class="q"><b>3. Ambiente de teste da ABIGS.</b> O único servidor disponível é o de produção. Para o teste final com o ERP real, é preciso um ambiente de homologação e um usuário de teste.</div>
+  <div class="q"><b>4. Fornecedor novo.</b> Quando o fornecedor ainda não existe no ERP, a nota deve ficar parada até alguém cadastrar, ou ir para a revisão manual?</div>
+  <div class="q"><b>5. O ERP recusa nota repetida?</b> Veja a limitação da página anterior: a resposta decide se o envio simultâneo é um problema real.</div>
+</section>
+
+
+
+<div class="foot">ABIGS IA · Tarefa F4: consumo da API do ERP, envio individual · Branch feat/#F4-envio-individual-erp · Mudanças ainda não publicadas no repositório.</div>
+
+</body>
+</html>

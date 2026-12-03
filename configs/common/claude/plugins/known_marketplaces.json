@@ -1,12 +1,11 @@
 {
-  "thedotmack": {
+  "claude-plugins-official": {
     "source": {
       "source": "github",
-      "repo": "thedotmack/claude-mem"
+      "repo": "anthropics/claude-plugins-official"
     },
-    "installLocation": "/home/noirelab/.claude/plugins/marketplaces/thedotmack",
-    "lastUpdated": "2026-11-11T01:11:24.942Z",
-    "autoUpdate": true
+    "installLocation": "/home/noirelab/.claude/plugins/marketplaces/claude-plugins-official",
+    "lastUpdated": "2026-12-03T17:01:10.735Z"
   },
   "claude-market": {
     "source": {
@@ -14,7 +13,7 @@
       "repo": "claude-market/marketplace"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/claude-market",
-    "lastUpdated": "2026-07-30T13:06:30.080Z"
+    "lastUpdated": "2026-08-19T00:57:13.669Z"
   },
   "ui-ux-pro-max-skill": {
     "source": {
@@ -22,15 +21,7 @@
       "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/ui-ux-pro-max-skill",
-    "lastUpdated": "2026-07-28T23:23:54.013Z"
-  },
-  "claude-plugins-official": {
-    "source": {
-      "source": "github",
-      "repo": "anthropics/claude-plugins-official"
-    },
-    "installLocation": "/home/noirelab/.claude/plugins/marketplaces/claude-plugins-official",
-    "lastUpdated": "2026-11-11T01:11:25.119Z"
+    "lastUpdated": "2026-08-19T00:57:15.533Z"
   },
   "ponytail": {
     "source": {
@@ -38,7 +29,7 @@
       "repo": "DietrichGebert/ponytail"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/ponytail",
-    "lastUpdated": "2026-07-31T12:41:33.389Z"
+    "lastUpdated": "2026-08-19T00:57:17.114Z"
   },
   "caveman": {
     "source": {
@@ -46,7 +37,7 @@
       "repo": "JuliusBrussee/caveman"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/caveman",
-    "lastUpdated": "2026-08-05T14:13:49.882Z"
+    "lastUpdated": "2026-08-19T00:57:18.822Z"
   },
   "trailofbits": {
     "source": {
@@ -54,7 +45,7 @@
       "repo": "trailofbits/skills"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/trailofbits",
-    "lastUpdated": "2026-08-08T13:41:40.300Z"
+    "lastUpdated": "2026-08-19T00:57:26.823Z"
   },
   "21st": {
     "source": {
@@ -62,7 +53,15 @@
       "repo": "21st-dev/claude-code-plugin"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/21st",
-    "lastUpdated": "2026-08-10T14:17:48.614Z"
+    "lastUpdated": "2026-08-19T00:57:28.144Z"
+  },
+  "ecc": {
+    "source": {
+      "source": "git",
+      "url": "https://github.com/affaan-m/ECC.git"
+    },
+    "installLocation": "/home/noirelab/.claude/plugins/marketplaces/ecc",
+    "lastUpdated": "2026-10-04T20:55:43.503Z"
   },
   "claude-video": {
     "source": {
@@ -70,6 +69,6 @@
       "repo": "bradautomates/claude-video"
     },
     "installLocation": "/home/noirelab/.claude/plugins/marketplaces/claude-video",
-    "lastUpdated": "2026-09-23T18:19:46.478Z"
+    "lastUpdated": "2026-11-11T13:56:03.529Z"
   }
 }

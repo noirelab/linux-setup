@@ -42,18 +42,28 @@ echo "[+] Backing up Claude Code..."
 CLAUDE_DST="$CFG/common/claude"
 mkdir -p "$CLAUDE_DST/plugins"
 
-[ -f ~/.claude/CLAUDE.md ]     && cp ~/.claude/CLAUDE.md     "$CLAUDE_DST/CLAUDE.md"
+# Global agent rules: ~/.agents holds AGENTS.md (+ web.md, security.md) for
+# Claude, Codex and opencode; ~/.claude/CLAUDE.md is a symlink to it.
+# memory/ is never saved: it is personal and this repo is public.
+sync ~/.agents "$CFG/common/agents" --exclude=memory --exclude=skills \
+    && echo "    - ~/.agents rules saved (memory excluded)."
+rm -f "$CLAUDE_DST/CLAUDE.md"
 # settings.local.json is intentionally NOT saved: machine-local and may hold secrets.
 [ -f ~/.claude/settings.json ] && cp ~/.claude/settings.json "$CLAUDE_DST/settings.json"
 sync ~/.claude/hooks    "$CLAUDE_DST/hooks"
 sync ~/.claude/agents   "$CLAUDE_DST/agents"
 sync ~/.claude/commands "$CLAUDE_DST/commands"
-echo "    - CLAUDE.md, settings.json, hooks, agents, commands saved."
+echo "    - settings.json, hooks, agents, commands saved."
 
 # Skills: gstack and seo are huge upstream installs restored by their own
 # installers (see external-skills.json / install-opencode-seo.sh), not vendored.
-sync ~/.claude/skills "$CLAUDE_DST/skills" --exclude=gstack/ --exclude=seo/
-echo "    - Claude skills saved ($(ls "$CLAUDE_DST/skills" | wc -l) skills, gstack/seo excluded)."
+# synced/ is managed by Claude Code and is named after account ids: never saved.
+sync ~/.claude/skills "$CLAUDE_DST/skills" --exclude=gstack/ --exclude=seo/ --exclude=synced/
+echo "    - Claude skills saved ($(ls "$CLAUDE_DST/skills" 2>/dev/null | wc -l) skills, gstack/seo excluded)."
+# Parked skills: kept out of ~/.claude/skills so they don't cost context every
+# turn. Move one back to ~/.claude/skills to use it. Dangling links are skipped.
+sync ~/.claude/skills-off "$CLAUDE_DST/skills-off" --safe-links --exclude=synced/
+echo "    - Parked skills saved ($(ls "$CLAUDE_DST/skills-off" 2>/dev/null | wc -l) in skills-off)."
 
 # Plugins: only the manifests. The 700M+ plugin cache is re-downloaded by
 # `claude plugin install` on restore.

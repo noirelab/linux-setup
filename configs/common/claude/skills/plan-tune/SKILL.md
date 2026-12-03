@@ -1,1 +1,0 @@
-/home/noirelab/.claude/skills/gstack/plan-tune/SKILL.md
