@@ -170,9 +170,14 @@ if confirm "Install Kitty & Nerd Fonts?"; then
     # yt-dlp: [default] brings yt-dlp-ejs, which solves YouTube's JS challenge
     # with node (see configs/common/yt-dlp/config; it defaults to mp4 in ~/Downloads)
     if command -v uv >/dev/null; then
-        uv tool install --force "yt-dlp[default]" >/dev/null 2>&1 && echo "    - yt-dlp installed."
-        mkdir -p ~/.config/yt-dlp
-        cp "$SCRIPT_DIR/configs/common/yt-dlp/config" ~/.config/yt-dlp/config 2>/dev/null
+        # the config uses options only recent yt-dlp knows: copy it only after the install works
+        if uv tool install --force "yt-dlp[default]" >/dev/null; then
+            mkdir -p ~/.config/yt-dlp
+            cp "$SCRIPT_DIR/configs/common/yt-dlp/config" ~/.config/yt-dlp/config
+            echo "    - yt-dlp installed."
+        else
+            echo -e "${YELLOW}yt-dlp install failed, config not copied${NC}"
+        fi
     fi
 
     # Deploy wallpaper (awww, Hyprlock and SDDM all read ~/Pictures/wallpaper.jpg)
@@ -490,11 +495,11 @@ if [ "$DISTRO" == "arch" ]; then
     # redragon-hw-volume.service) and mic noise reduction (EasyEffects, preset voz-limpa)
     if confirm "Deploy audio config (headset, EasyEffects)?"; then
         sudo pacman -S --needed --noconfirm easyeffects alsa-utils
-        mkdir -p ~/.config/wireplumber ~/.local/share/easyeffects/input ~/.config/easyeffects/db
+        mkdir -p ~/.config/wireplumber ~/.local/share/easyeffects/input ~/.config/easyeffects/db ~/.config/systemd/user
         cp -r "$SCRIPT_DIR/configs/common/wireplumber/"* ~/.config/wireplumber/ 2>/dev/null
         cp "$SCRIPT_DIR/configs/common/easyeffects/input/"*.json ~/.local/share/easyeffects/input/ 2>/dev/null
         cp "$SCRIPT_DIR/configs/common/easyeffects/db/easyeffectsrc" ~/.config/easyeffects/db/ 2>/dev/null
-        cp "$SCRIPT_DIR/configs/common/systemd/"{easyeffects,redragon-hw-volume}.service ~/.config/systemd/user/ 2>/dev/null
+        cp "$SCRIPT_DIR/configs/common/systemd/"{easyeffects,redragon-hw-volume}.service ~/.config/systemd/user/
         systemctl --user daemon-reload
         systemctl --user enable redragon-hw-volume.service easyeffects.service 2>/dev/null || true
         systemctl --user restart wireplumber 2>/dev/null || true

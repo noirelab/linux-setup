@@ -118,11 +118,18 @@ sync ~/.config/herdr     "$CFG/common/herdr" \
 sync ~/.config/opendeck  "$CFG/common/opendeck" --exclude=plugins/ && echo "    - OpenDeck profiles saved."
 # Audio: WirePlumber rules (Redragon headset soft-mixer + dither), EasyEffects
 # input presets and settings (mic RNNoise), yt-dlp defaults (node runtime, mp4).
-sync ~/.config/wireplumber "$CFG/common/wireplumber" && echo "    - WirePlumber rules saved."
+sync ~/.config/wireplumber/wireplumber.conf.d "$CFG/common/wireplumber/wireplumber.conf.d" && echo "    - WirePlumber rules saved."
 sync ~/.local/share/easyeffects/input "$CFG/common/easyeffects/input" && echo "    - EasyEffects input presets saved."
 [ -f ~/.config/easyeffects/db/easyeffectsrc ] && mkdir -p "$CFG/common/easyeffects/db" \
     && cp ~/.config/easyeffects/db/easyeffectsrc "$CFG/common/easyeffects/db/easyeffectsrc" && echo "    - EasyEffects settings saved."
-[ -f ~/.config/yt-dlp/config ] && mkdir -p "$CFG/common/yt-dlp" && cp ~/.config/yt-dlp/config "$CFG/common/yt-dlp/config" && echo "    - yt-dlp config saved."
+# yt-dlp config is where credentials usually go; never copy it to the public repo if it has any
+if [ -f ~/.config/yt-dlp/config ]; then
+    if grep -qiE -- '^\s*(-u|-p|--username|--password|--video-password|--ap-username|--ap-password|--netrc|--cookies|--proxy|--add-header)\b' ~/.config/yt-dlp/config; then
+        echo "    - yt-dlp config SKIPPED: it holds credentials."
+    else
+        mkdir -p "$CFG/common/yt-dlp" && cp ~/.config/yt-dlp/config "$CFG/common/yt-dlp/config" && echo "    - yt-dlp config saved."
+    fi
+fi
 [ -f ~/.codex/config.toml ] && mkdir -p "$CFG/common/codex" && cp ~/.codex/config.toml "$CFG/common/codex/config.toml" && echo "    - Codex config saved."
 
 # VS Code: only the hand-edited files. The rest of User/ is machine state

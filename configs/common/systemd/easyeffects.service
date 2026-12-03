@@ -5,7 +5,7 @@ After=graphical-session.target pipewire.service wireplumber.service
 
 [Service]
 ExecStart=/usr/bin/easyeffects --service-mode --hide-window
-ExecStartPost=/usr/bin/sh -c "sleep 4; /usr/bin/easyeffects -l voz-limpa"
+ExecStartPost=-/usr/bin/sh -c "sleep 4; /usr/bin/easyeffects -l voz-limpa"
 Restart=on-failure
 
 [Install]
