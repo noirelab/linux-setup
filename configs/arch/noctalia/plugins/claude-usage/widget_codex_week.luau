@@ -60,7 +60,7 @@ local function render()
   barWidget.setColor(isWarn and "error" or "secondary")
   barWidget.setGlyphColor(isWarn and "error" or "secondary")
 
-  local tooltip = `Codex · semana (7d): {pctText} — reseta em {formatRemaining(u.secondaryResetsAt)}`
+  local tooltip = `Codex · semana (7d): {pctText}, reseta em {formatRemaining(u.secondaryResetsAt)}`
   if u.planType then
     tooltip = tooltip .. ` · plano {u.planType}`
   end

@@ -31,4 +31,12 @@ else
         position  = "1080x0",
         scale     = "1",
     })
+
+    -- notebook: sem regra o Hyprland escolhe 1.5 sozinho, grande demais
+    hl.monitor({
+        output = "eDP-1",
+        mode   = "preferred",
+        position = "auto",
+        scale  = 1.333333, -- 1440x810; 1.35 não divide 1920x1080 e o Hyprland arredonda para isto
+    })
 end

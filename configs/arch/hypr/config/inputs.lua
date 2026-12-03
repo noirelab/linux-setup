@@ -13,6 +13,12 @@ hl.config({
     -- },
 })
 
+-- Teclado USB físico ANSI (sem a tecla extra do ABNT2)
+hl.device({
+    name = "semico-usb-keyboard",
+    kb_layout = "bransi",
+})
+
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 3, direction = "down",       action = "close" })
 hl.gesture({ fingers = 3, direction = "up",         action = "fullscreen" })

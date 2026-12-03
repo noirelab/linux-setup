@@ -3,9 +3,10 @@ iatest=$(expr index "$-" i)
 #######################################################
 # SOURCED ALIAS'S AND SCRIPTS BY zachbrowne.me
 #######################################################
-if [ -f /usr/bin/fastfetch ]; then
-	fastfetch
-fi
+# fastfetch no startup desativado
+#if [ -f /usr/bin/fastfetch ]; then
+#	fastfetch
+#fi
 
 # Source global definitions
 if [ -f /etc/bashrc ]; then
@@ -684,3 +685,5 @@ export PATH="/home/noirelab/.local/bin:$PATH"
 # AI CLIs
 cc() { command claude --dangerously-skip-permissions "$@"; }
 cc2() { CLAUDE_CONFIG_DIR="$HOME/.claude-conta2" command claude --dangerously-skip-permissions "$@"; }
+op() { command opencode --auto "$@"; }
+cod() { command codex --sandbox workspace-write --ask-for-approval never "$@"; }

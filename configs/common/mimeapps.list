@@ -1,30 +1,14 @@
-[Default Applications]
-x-scheme-handler/claude-cli=claude-code-url-handler.desktop
-x-scheme-handler/claude=com.anthropic.Claude.desktop
-x-scheme-handler/opendeck=opendeck-handler.desktop
-x-scheme-handler/openaction=opendeck-handler.desktop
-x-scheme-handler/streamdeck=opendeck-handler.desktop
-x-scheme-handler/http=firefox.desktop
-x-scheme-handler/https=firefox.desktop
-x-scheme-handler/chrome=firefox.desktop
-text/html=firefox.desktop
-application/x-extension-htm=firefox.desktop
-application/x-extension-html=firefox.desktop
-application/x-extension-shtml=firefox.desktop
-application/xhtml+xml=firefox.desktop
-application/x-extension-xhtml=firefox.desktop
-application/x-extension-xht=firefox.desktop
-x-scheme-handler/about=firefox.desktop
-x-scheme-handler/unknown=firefox.desktop
-
 [Added Associations]
+x-scheme-handler/cfauth=curseforge.desktop;
+
+[Default Applications]
+inode/directory=org.kde.dolphin.desktop;
+text/plain=org.gnome.TextEditor.desktop;
 x-scheme-handler/http=firefox.desktop;
 x-scheme-handler/https=firefox.desktop;
-x-scheme-handler/chrome=firefox.desktop;
-text/html=firefox.desktop;
-application/x-extension-htm=firefox.desktop;
-application/x-extension-html=firefox.desktop;
-application/x-extension-shtml=firefox.desktop;
-application/xhtml+xml=firefox.desktop;
-application/x-extension-xhtml=firefox.desktop;
-application/x-extension-xht=firefox.desktop;
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/claude=com.anthropic.Claude.desktop
+application/pdf=firefox.desktop
+x-scheme-handler/curseforge=curseforge.desktop
+x-scheme-handler/cfauth=curseforge.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=pptx-to-slides.desktop

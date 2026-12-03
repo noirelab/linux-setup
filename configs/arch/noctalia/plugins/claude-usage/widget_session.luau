@@ -90,7 +90,7 @@ local function render()
   barWidget.setGlyphColor(isWarn and "error" or "secondary")
 
   local resetEpoch = isoUtcToEpoch(u.fiveHourResetsAt)
-  local tooltip = `Sessão atual (5h): {pctText} — reseta em {formatRemaining(resetEpoch)}`
+  local tooltip = `Sessão atual (5h): {pctText}, reseta em {formatRemaining(resetEpoch)}`
   if u.rateLimited then
     tooltip = tooltip .. ` · {u.error}`
   end

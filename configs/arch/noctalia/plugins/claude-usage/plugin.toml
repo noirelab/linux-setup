@@ -6,14 +6,14 @@
 
 id = "noirelab/claude-usage"
 name = "Claude Usage"
-version = "1.3.0"
+version = "1.4.0"
 plugin_api = 21
 author = "noirelab"
 license = "MIT"
 dependencies = []
-tags = ["monitor", "claude", "codex"]
+tags = ["monitor", "claude", "codex", "antigravity"]
 icon = "sparkles"
-description = "Pin Claude or Codex usage to the bar and switch providers from a menu."
+description = "Pin Claude, Codex or Antigravity usage to the bar and switch providers from a menu."
 
 [[setting]]
 key = "enable_deepseek"
@@ -108,6 +108,20 @@ label_key = "settings.codex_auth_path.label"
 description_key = "settings.codex_auth_path.description"
 default = "~/.codex/auth.json"
 
+[[setting]]
+key = "agy_poll_seconds"
+type = "int"
+label_key = "settings.agy_poll_seconds.label"
+description_key = "settings.agy_poll_seconds.description"
+default = 120
+min = 30
+max = 1800
+step = 10
+
+[[service]]
+id = "agy_service"
+entry = "agy_service.luau"
+
 [[service]]
 id = "usage_service"
 entry = "usage_service.luau"
@@ -131,8 +145,8 @@ entry = "widget_pinned.luau"
 [[panel]]
 id = "picker"
 entry = "panel_picker.luau"
-width = 330
-height = 350
+width = 340
+height = 620
 placement = "floating"
 position = "auto"
 open_near_click = true

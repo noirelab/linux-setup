@@ -3,7 +3,7 @@
 
 local PIN_KEY = "pinned_provider"
 
-local DAYS_IN_MONTH = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31 }
+local DAYS_IN_MONTH = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
 local function isLeap(year)
   return year % 4 == 0 and year % 100 ~= 0 or year % 400 == 0
@@ -46,50 +46,81 @@ local function resetRemaining(value)
   return `{math.max(1, minutes)}min`
 end
 
+local TITLES = { claude = "Claude", claude2 = "Claude (cc2)", codex = "Codex", agy = "Antigravity" }
+local STATES = { claude = "usage", claude2 = "usage2", codex = "codex", agy = "agy" }
+
 local function savedProvider()
   local dir = noctalia.pluginDataDir()
   local raw = dir and noctalia.readFile(dir .. "/pinned-provider.json")
   local data = raw and noctalia.json.decode(raw)
-  if data and (data.provider == "claude" or data.provider == "claude2" or data.provider == "codex") then
-    return data.provider
+  return data and TITLES[data.provider] and data.provider or "claude"
+end
+
+local function percent(value)
+  return value and (`{math.floor(value + 0.5)}%`) or "--"
+end
+
+-- Session, week and their resets, whatever field names the provider uses.
+local function windows(provider, usage)
+  if provider == "agy" then
+    -- Gemini has no weekly bucket; the second number is Claude/GPT inside agy, if used.
+    local used = (usage.fiveHourPercent or 0) > 0 or (usage.sevenDayPercent or 0) > 0
+    local third = used and (usage.fiveHourPercent or 0) or nil
+    return usage.geminiPercent, third, usage.geminiResetsAt, usage.fiveHourResetsAt
   end
-  return "claude"
+  if provider == "codex" then
+    return usage.primaryPercent, usage.secondaryPercent, usage.primaryResetsAt, usage.secondaryResetsAt
+  end
+  return usage.fiveHourPercent, usage.sevenDayPercent, usage.fiveHourResetsAt, usage.sevenDayResetsAt
+end
+
+local function block(provider, usage)
+  local session, week, sessionReset, weekReset = windows(provider, usage)
+  local text
+  if provider == "agy" then
+    text = `Antigravity\nGemini 5h {percent(session)} · reseta em {resetRemaining(sessionReset)}`
+    if week then
+      text ..= `\nClaude/GPT no agy 5h {percent(week)} · reseta em {resetRemaining(weekReset)}`
+      text ..= `\nClaude/GPT no agy 7d {percent(usage.sevenDayPercent)}`
+    end
+  else
+    text = `{TITLES[provider]}\n5h {percent(session)} · reseta em {resetRemaining(sessionReset)}`
+    text ..= weekReset and `\n7d {percent(week)} · reseta em {resetRemaining(weekReset)}` or `\n7d {percent(week)}`
+  end
+  if usage.error then
+    text ..= `\n{usage.error}`
+  end
+  return text
 end
 
 local function render()
-  local provider = noctalia.state.get(PIN_KEY) or savedProvider()
-  local claude = provider ~= "codex"
-  local usage = noctalia.state.get(provider == "claude" and "usage" or provider == "claude2" and "usage2" or "codex") or {}
-  local session = claude and usage.fiveHourPercent or usage.primaryPercent
-  local week = claude and usage.sevenDayPercent or usage.secondaryPercent
-  local sessionReset = claude and usage.fiveHourResetsAt or usage.primaryResetsAt
-  local weekReset = claude and usage.sevenDayResetsAt or usage.secondaryResetsAt
+  local provider = noctalia.state.get(PIN_KEY)
+  if not TITLES[provider] then provider = savedProvider() end
+  local usage = noctalia.state.get(STATES[provider]) or {}
+  local session, week = windows(provider, usage)
   local warn = tonumber(noctalia.getConfig("warn_percent")) or 90
 
-  local function percent(value)
-    return value and (`{math.floor(value + 0.5)}%`) or "--"
-  end
-
   local pluginDir = noctalia.pluginDir()
-  if claude and pluginDir then
+  if (provider == "claude" or provider == "claude2") and pluginDir then
     barWidget.setImage(pluginDir .. "/claude-logo.svg", false, 17, 17)
   else
-    barWidget.setGlyph(claude and "sparkles" or "brand-openai")
+    barWidget.setGlyph(provider == "codex" and "brand-openai" or "brand-google")
   end
   -- The bar may squeeze this capsule beside other widgets. The logo names
   -- the provider; the two numbers are session/week usage in that order.
-  barWidget.setText(`{percent(session)} | {percent(week)}`)
-  local color = ((session and session >= warn) or (week and week >= warn)) and "error" or "secondary"
+  if provider == "agy" and not week then
+    barWidget.setText(percent(session))
+  else
+    barWidget.setText(`{percent(session)} | {percent(week)}`)
+  end
+  local hot = (session and session >= warn) or (week and week >= warn) or (provider == "agy" and (usage.sevenDayPercent or 0) >= warn)
+  local color = hot and "error" or "secondary"
   barWidget.setColor(color)
   barWidget.setGlyphColor(color)
-  local tooltip = `{provider == "claude" and "Claude" or provider == "claude2" and "Claude (cc2)" or "Codex"}\n5h {percent(session)} · reseta em {resetRemaining(sessionReset)}\n7d {percent(week)} · reseta em {resetRemaining(weekReset)}`
-  if usage.error then
-    tooltip = tooltip .. `\n{usage.error}`
-  end
-  if claude then
-    local otherKey = provider == "claude" and "usage2" or "usage"
-    local other = noctalia.state.get(otherKey) or {}
-    tooltip = tooltip .. `\n\n{provider == "claude" and "Claude (cc2)" or "Claude"}\n5h {percent(other.fiveHourPercent)} · reseta em {resetRemaining(other.fiveHourResetsAt)}\n7d {percent(other.sevenDayPercent)} · reseta em {resetRemaining(other.sevenDayResetsAt)}`
+  local tooltip = block(provider, usage)
+  if provider == "claude" or provider == "claude2" then
+    local other = provider == "claude" and "claude2" or "claude"
+    tooltip ..= "\n\n" .. block(other, noctalia.state.get(STATES[other]) or {})
   end
   barWidget.setTooltip(tooltip)
 end
@@ -98,6 +129,7 @@ noctalia.state.watch(PIN_KEY, render)
 noctalia.state.watch("usage", render)
 noctalia.state.watch("usage2", render)
 noctalia.state.watch("codex", render)
+noctalia.state.watch("agy", render)
 
 function update()
   noctalia.setUpdateInterval(15000)

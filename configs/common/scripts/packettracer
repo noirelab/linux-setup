@@ -1,0 +1,6 @@
+#!/bin/bash
+PT=$HOME/.local/opt/pt/squashfs-root/opt/pt
+export LD_LIBRARY_PATH=$PT/bin:$HOME/.local/opt/pt/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export QT_QPA_PLATFORM=xcb
+export QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu${QTWEBENGINE_CHROMIUM_FLAGS:+ $QTWEBENGINE_CHROMIUM_FLAGS}"
+cd "$PT/bin" && exec ./PacketTracer "$@"

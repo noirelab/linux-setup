@@ -58,6 +58,10 @@
     },
     "show_label_codex_week": {
       "description": "Prefix the percentage with \"7d\"."
+    },
+    "agy_poll_seconds": {
+      "label": "Antigravity refresh interval (seconds)",
+      "description": "How often to query agy quota. Minimum 30s."
     }
   }
 }

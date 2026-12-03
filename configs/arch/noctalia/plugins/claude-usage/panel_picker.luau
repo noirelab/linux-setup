@@ -1,30 +1,29 @@
 --!nonstrict
--- Choose which provider's session and weekly usage stays in the bar.
+-- Usage overview: one card per provider with a bar per limit window.
+-- Tapping a card pins that provider to the bar widget.
 
 local PIN_KEY = "pinned_provider"
+
+-- Same glass palette as the hub plugin, so both panels read as one shell.
+local ACCENT = "#9fb6f0"
+local AMBER = "#f0c98f"
+local ROSE = "#f29bb0"
+local TILE = "#ffffff10"
+local TILE_PINNED = "#9fb6f014"
+local EDGE = "#ffffff24"
+local TRACK = "#ffffff14"
+
+local PROVIDERS = {
+  { key = "claude", title = "Claude", state = "usage", logo = "claude-logo.svg" },
+  { key = "claude2", title = "Claude (cc2)", state = "usage2", logo = "claude-logo.svg" },
+  { key = "codex", title = "Codex", state = "codex", glyph = "brand-openai" },
+  { key = "agy", title = "Antigravity", state = "agy", glyph = "brand-google" },
+}
+
 local render
 local lastMinute
 local panelOpen = false
-local clockIconColor
-local clockIconFile
-
-local function clockIconPath()
-  local color = (noctalia.getColor and noctalia.getColor("on_surface_variant")) or "#9298a0"
-  if clockIconColor == color and clockIconFile then return clockIconFile end
-  local pluginDir = noctalia.pluginDir()
-  local dataDir = noctalia.pluginDataDir()
-  local svg = pluginDir and noctalia.readFile(pluginDir .. "/clock-lucide.svg")
-  if not svg or not dataDir then return nil end
-  noctalia.mkdirAll(dataDir)
-  local path = dataDir .. "/clock-lucide-" .. color:gsub("#", "") .. ".svg"
-  local ok = noctalia.writeFile(path, svg:gsub("currentColor", color, 1))
-  if not ok then return nil end
-  clockIconColor = color
-  clockIconFile = path
-  return path
-end
-
-local DAYS_IN_MONTH = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31 }
+local DAYS_IN_MONTH = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
 local function isLeap(year)
   return year % 4 == 0 and year % 100 ~= 0 or year % 400 == 0
@@ -56,7 +55,7 @@ local function resetRemaining(value)
       end
     end
   end
-  if not epoch then return "--" end
+  if not epoch then return nil end
   local diff = epoch - os.time()
   if diff <= 0 then return "agora" end
   local days = math.floor(diff / 86400)
@@ -67,79 +66,170 @@ local function resetRemaining(value)
   return `{math.max(1, minutes)}min`
 end
 
-local function provider()
-  local current = noctalia.state.get(PIN_KEY)
-  if current == "claude" or current == "claude2" or current == "codex" then
-    return current
+local function isProvider(key)
+  for _, p in ipairs(PROVIDERS) do
+    if p.key == key then return true end
   end
+  return false
+end
+
+local function dataFile(name)
+  local dir = noctalia.pluginDataDir()
+  return dir and (dir .. "/" .. name)
+end
+
+-- Saved order first, then any provider the file does not know yet.
+local function ordered()
+  local path = dataFile("card-order.json")
+  local raw = path and noctalia.readFile(path)
+  local saved = raw and noctalia.json.decode(raw) or {}
+  local list, seen = {}, {}
+  for _, key in ipairs(type(saved) == "table" and saved or {}) do
+    for _, p in ipairs(PROVIDERS) do
+      if p.key == key and not seen[key] then
+        table.insert(list, p)
+        seen[key] = true
+      end
+    end
+  end
+  for _, p in ipairs(PROVIDERS) do
+    if not seen[p.key] then table.insert(list, p) end
+  end
+  return list
+end
+
+local function pinned()
+  local current = noctalia.state.get(PIN_KEY)
+  if isProvider(current) then return current end
   local dir = noctalia.pluginDataDir()
   local raw = dir and noctalia.readFile(dir .. "/pinned-provider.json")
   local data = raw and noctalia.json.decode(raw)
-  return data and (data.provider == "codex" or data.provider == "claude2") and data.provider or "claude"
+  return data and isProvider(data.provider) and data.provider or "claude"
 end
 
-local function summary(key)
-  local isClaude = key ~= "codex"
-  local data = noctalia.state.get(key == "claude" and "usage" or key == "claude2" and "usage2" or "codex") or {}
-  local session = isClaude and data.fiveHourPercent or data.primaryPercent
-  local week = isClaude and data.sevenDayPercent or data.secondaryPercent
-  local sessionReset = isClaude and data.fiveHourResetsAt or data.primaryResetsAt
-  local weekReset = isClaude and data.sevenDayResetsAt or data.secondaryResetsAt
-  local function pct(value)
-    return value and (`{math.floor(value + 0.5)}%`) or "--"
+-- Every provider reduces to a list of { label, percent used, reset }.
+local function windows(p, data)
+  if p.key == "codex" then
+    return {
+      { "Sessão 5h", data.primaryPercent, data.primaryResetsAt },
+      { "Semana", data.secondaryPercent, data.secondaryResetsAt },
+    }
   end
-  return `5h {pct(session)}  ·  7d {pct(week)}`, `5h {resetRemaining(sessionReset)}  ·  7d {resetRemaining(weekReset)}`
+  if p.key == "agy" then
+    -- agy's own quota is the Gemini bucket; Claude/GPT inside agy only shows once used.
+    local list = { { "Gemini, 5h", data.geminiPercent, data.geminiResetsAt } }
+    if (data.fiveHourPercent or 0) > 0 or (data.sevenDayPercent or 0) > 0 then
+      table.insert(list, { "Claude/GPT no agy, 5h", data.fiveHourPercent, data.fiveHourResetsAt })
+      table.insert(list, { "Claude/GPT no agy, semana", data.sevenDayPercent, nil })
+    end
+    return list
+  end
+  return {
+    { "Sessão 5h", data.fiveHourPercent, data.fiveHourResetsAt },
+    { "Semana", data.sevenDayPercent, data.sevenDayResetsAt },
+  }
 end
 
-local function choice(key, title, glyph)
-  local active = provider() == key
-  local usageText, resetText = summary(key)
-  local clockPath = clockIconPath()
-  local pluginDir = noctalia.pluginDir()
-  local claudeIcon = key ~= "codex" and pluginDir and (pluginDir .. "/claude-logo.svg") or nil
-  return ui.row({ align = "center", gap = 10 }, {
-    claudeIcon and ui.image({ path = claudeIcon, width = 22, height = 22, fit = "contain" })
-      or ui.glyph({ name = glyph, size = 22, color = active and "primary" or "secondary" }),
-    ui.column({ flexGrow = 1, gap = 2 }, {
-      ui.label({ text = title, fontWeight = "bold", color = "on_surface" }),
-      ui.label({ text = usageText, fontSize = 12, color = "on_surface_variant" }),
-      ui.row({ align = "center", gap = 4 }, {
-        clockPath and ui.image({ path = clockPath, width = 13, height = 13, fit = "contain" })
-          or ui.glyph({ name = "clock", size = 13, color = "on_surface_variant" }),
-        ui.label({ text = resetText, fontSize = 11, color = "on_surface_variant" }),
-      }),
+local function levelColor(percent)
+  local warn = tonumber(noctalia.getConfig("warn_percent")) or 90
+  if not percent then return "on_surface_variant" end
+  if percent >= warn then return ROSE end
+  if percent >= warn - 20 then return AMBER end
+  return ACCENT
+end
+
+-- One line of label, reset and percent over a thin bar keeps four cards on screen.
+local function meter(label, percent, reset)
+  local color = levelColor(percent)
+  local left = resetRemaining(reset)
+  return ui.column({ gap = 4 }, {
+    ui.row({ align = "center", gap = 6 }, {
+      ui.label({ text = label, fontSize = 12, color = "on_surface", maxLines = 1 }),
+      ui.label({ text = left and (left == "agora" and "reseta agora" or `reseta em {left}`) or "", fontSize = 11, color = "on_surface_variant", flexGrow = 1, maxLines = 1 }),
+      ui.label({ text = percent and `{math.floor(percent + 0.5)}%` or "--", fontSize = 12, fontWeight = "bold", color = color }),
     }),
-    ui.button({
-      text = active and "Fixado" or "Fixar",
-      variant = active and "primary" or "ghost",
-      onClick = function()
-        onPin(key)
-      end,
-    }),
+    ui.progress({ progress = math.clamp((percent or 0) / 100, 0, 1), fill = percent and color or TRACK, track = TRACK, radius = 2, height = 4 }),
   })
 end
 
-noctalia.state.watch("usage", function() if panelOpen then render() end end)
-noctalia.state.watch("usage2", function() if panelOpen then render() end end)
-noctalia.state.watch("codex", function() if panelOpen then render() end end)
+local function card(p, active, first, last)
+  local data = noctalia.state.get(p.state) or {}
+  local pluginDir = noctalia.pluginDir()
+  local children = {
+    ui.row({ align = "center", gap = 10 }, {
+      p.logo and pluginDir and ui.image({ path = pluginDir .. "/" .. p.logo, width = 20, height = 20, fit = "contain" })
+        or ui.glyph({ name = p.glyph, size = 20, color = active and ACCENT or "on_surface" }),
+      ui.label({ text = p.title, fontSize = 14, fontWeight = "bold", color = "on_surface" }),
+      ui.spacer({ flexGrow = 1 }),
+      data.planType and ui.label({ text = data.planType, fontSize = 11, color = "on_surface_variant" }) or ui.spacer({ width = 0 }),
+      first and ui.spacer({ width = 0 }) or ui.button({ glyph = "chevron-up", variant = "ghost", controlSize = "sm", tooltip = "Subir", onClick = function() onMove(p.key, -1) end }),
+      last and ui.spacer({ width = 0 }) or ui.button({ glyph = "chevron-down", variant = "ghost", controlSize = "sm", tooltip = "Descer", onClick = function() onMove(p.key, 1) end }),
+      ui.button({ glyph = active and "pinned" or "pin", variant = active and "primary" or "ghost", controlSize = "sm", tooltip = active and "Fixado na barra" or "Fixar na barra", onClick = function() onPin(p.key) end }),
+    }),
+  }
+  for _, w in ipairs(windows(p, data)) do
+    table.insert(children, meter(w[1], w[2], w[3]))
+  end
+  if data.error then
+    table.insert(children, ui.label({ text = data.error, fontSize = 11, color = data.rateLimited and "on_surface_variant" or ROSE, maxLines = 2 }))
+  end
+  return ui.column({
+    gap = 8,
+    paddingH = 14,
+    paddingV = 10,
+    radius = 18,
+    fill = active and TILE_PINNED or TILE,
+    border = active and ACCENT or EDGE,
+    borderWidth = 1,
+  }, children)
+end
+
+for _, p in ipairs(PROVIDERS) do
+  noctalia.state.watch(p.state, function() if panelOpen then render() end end)
+end
 
 render = function()
-  panel.render(ui.column({ gap = 14, align = "stretch" }, {
+  local current = pinned()
+  local list = ordered()
+  local cards, sig = {}, current
+  for i, p in ipairs(list) do
+    table.insert(cards, card(p, p.key == current, i == 1, i == #list))
+    sig ..= p.key
+  end
+  panel.render(ui.column({ gap = 12, align = "stretch", flexGrow = 1 }, {
     ui.row({ align = "center", gap = 8 }, {
-      ui.label({ text = "Fixar na barra", fontSize = 16, fontWeight = "bold", flexGrow = 1 }),
-      ui.button({ glyph = "close", variant = "ghost", onClick = "onClosePanel" }),
+      ui.column({ gap = 1, flexGrow = 1 }, {
+        ui.label({ text = "Uso", fontSize = 18, fontWeight = "bold" }),
+        ui.label({ text = "Fixe um card na barra e reordene com as setas", fontSize = 11, color = "on_surface_variant" }),
+      }),
+      ui.button({ glyph = "close", variant = "ghost", tooltip = "Fechar", onClick = "onClosePanel" }),
     }),
-    choice("claude", "Claude", "sparkles"),
-    choice("claude2", "Claude (cc2)", "sparkles"),
-    choice("codex", "Codex", "brand-openai"),
-    ui.label({ text = "DeepSeek desativado por enquanto", fontSize = 11, color = "outline" }),
+    -- key changes with the content so the scroll is rebuilt and re-measured
+    ui.scroll({ gap = 10, flexGrow = 1, key = sig }, cards),
   }))
 end
 
-function onPin(key)
-  if key ~= "claude" and key ~= "claude2" and key ~= "codex" then
+function onMove(key, delta)
+  local list = ordered()
+  local keys = {}
+  for i, p in ipairs(list) do keys[i] = p.key end
+  local i = table.find(keys, key)
+  local j = i and i + delta
+  if not i or j < 1 or j > #keys then return end
+  keys[i], keys[j] = keys[j], keys[i]
+  local path = dataFile("card-order.json")
+  if not path then return end
+  noctalia.mkdirAll(noctalia.pluginDataDir())
+  local ok, err = noctalia.writeFile(path, noctalia.json.encode(keys))
+  if not ok then
+    noctalia.notifyError("Usage", err or "Não foi possível salvar a ordem")
     return
   end
+  render()
+end
+
+function onPin(key)
+  if not isProvider(key) then return end
   local dir = noctalia.pluginDataDir()
   if not dir then
     noctalia.notifyError("Usage", "Não foi possível abrir os dados do plugin")
@@ -161,7 +251,7 @@ end
 
 function onOpen()
   panelOpen = true
-  noctalia.state.set(PIN_KEY, provider())
+  noctalia.state.set(PIN_KEY, pinned())
   lastMinute = math.floor(os.time() / 60)
   panel.setWantsSecondTicks(true)
   render()

@@ -92,7 +92,7 @@ local function handle429()
   else
     backoffSec = math.min(backoffSec * 2, BACKOFF_MAX_SEC)
   end
-  setTransientError(`HTTP 429 — limite de taxa, nova tentativa em {backoffSec}s`)
+  setTransientError(`HTTP 429, limite de taxa, nova tentativa em {backoffSec}s`)
   schedule()
 end
 
@@ -119,7 +119,7 @@ local function poll()
     end
 
     if res.status == 401 then
-      setPermanentError("chave DeepSeek inválida — verifique deepseek_api_key")
+      setPermanentError("chave DeepSeek inválida, verifique deepseek_api_key")
       return
     end
 

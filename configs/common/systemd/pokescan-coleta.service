@@ -1,0 +1,9 @@
+[Unit]
+Description=Coleta diária de preços do pokescan (Liga, MYP, TCGdex, PTAX)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/noirelab/pokescan/web/scripts/coleta-diaria.sh
+TimeoutStartSec=infinity
+Nice=10

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Uploads each .pptx to Google Drive as a new file and opens it in the Google Slides editor.
+# The file stays in .pptx format (Office compatibility mode): rclone cannot convert it on upload.
+set -u
+
+RCLONE="$HOME/.local/bin/rclone"
+REMOTE="gslides:"
+FOLDER="Importados do PC"
+
+fail() {
+  notify-send -u critical "Google Slides" "$1"
+  echo "$1" >&2
+  exit 1
+}
+
+for file in "$@"; do
+  [[ -f "$file" ]] || fail "Arquivo não encontrado: $file"
+
+  # The timestamp makes every upload a new file instead of updating an older copy.
+  base=$(basename "$file")
+  name="${base%.*} $(date +%F_%H-%M-%S)"
+  notify-send "Google Slides" "Enviando $base..."
+
+  if ! err=$("$RCLONE" copyto "$file" "$REMOTE$FOLDER/$name.pptx" 2>&1); then
+    fail "Falha ao enviar $base: ${err:0:200}"
+  fi
+
+  id=$("$RCLONE" lsjson --files-only "$REMOTE$FOLDER" | python3 -I -c '
+import json, sys
+print(next((f["ID"] for f in json.load(sys.stdin) if f["Name"].startswith(sys.argv[1])), ""))
+' "$name")
+  [[ -n "$id" ]] || fail "Enviei $base, mas não encontrei o arquivo na pasta \"$FOLDER\" do Drive."
+
+  xdg-open "https://docs.google.com/presentation/d/$id/edit"
+done

@@ -88,7 +88,7 @@ local function render()
   barWidget.setGlyphColor(isWarn and "error" or "secondary")
 
   local resetEpoch = isoUtcToEpoch(u.sevenDayResetsAt)
-  local tooltip = `Uso semanal (7d): {pctText} — reseta em {formatRemaining(resetEpoch)}`
+  local tooltip = `Uso semanal (7d): {pctText}, reseta em {formatRemaining(resetEpoch)}`
   if u.rateLimited then
     tooltip = tooltip .. ` · {u.error}`
   end

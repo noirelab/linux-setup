@@ -84,7 +84,7 @@ local function handle429()
   else
     backoffSec = math.min(backoffSec * 2, BACKOFF_MAX_SEC)
   end
-  setTransientError(`HTTP 429 — limite de taxa, nova tentativa em {backoffSec}s`)
+  setTransientError(`HTTP 429, limite de taxa, nova tentativa em {backoffSec}s`)
   schedule()
 end
 
@@ -110,7 +110,7 @@ local function poll()
     end
 
     if res.status == 401 then
-      setPermanentError("sessão expirada — abra o Claude Code para renovar")
+      setPermanentError("sessão expirada, abra o Claude Code para renovar")
       return
     end
 

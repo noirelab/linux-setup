@@ -8,11 +8,15 @@ export HYPRCURSOR_SIZE=24
 export XCURSOR_THEME="Bibata-Modern-Ice"
 export XCURSOR_SIZE=24
 
-# Flatpak app exports (needed by launchers: Noctalia, wofi, rofi, etc.)
-export XDG_DATA_DIRS="/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-
 # If you have an NVIDIA GPU uncommment the following lines
 # export GBM_BACKEND=nvidia-drm # force GBM as a backend
 # export __GLX_VENDOR_LIBRARY_NAME=nvidia # force GBM as a backend
 # export LIBVA_DRIVER_NAME=nvidia # Hardware acceleration on NVIDIA GPUs
 # export __GL_GSYNC_ALLOWED=1 # Controls if G-Sync capable monitors should use Variable Refresh Rate (VRR)
+
+# Com HDMI conectado no login, Hyprland desenha na NVIDIA (HDMI 144Hz); sem isso o blit Intel->NVIDIA limita a 60fps.
+# Carregador sozinho não conta: sem HDMI a NVIDIA primária não copia para a tela Intel (EGL_BAD_MATCH) e os apps ficam invisíveis.
+# Sem HDMI fica na Intel e a NVIDIA pode descansar.
+if grep -qx connected /sys/class/drm/card*-HDMI-A-1/status 2>/dev/null; then
+    export AQ_DRM_DEVICES=/home/noirelab/.config/hypr/card-nvidia:/home/noirelab/.config/hypr/card-intel
+fi

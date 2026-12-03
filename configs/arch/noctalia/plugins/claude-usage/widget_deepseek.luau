@@ -135,7 +135,7 @@ local function render()
     tooltip = tooltip .. ` (crédito {formatMoney(b.grantedBalance, b.currency)})`
   end
   if b.isAvailable == false then
-    tooltip = tooltip .. " — sem créditos disponíveis"
+    tooltip = tooltip .. ", sem créditos disponíveis"
   end
   if b.rateLimited then
     tooltip = tooltip .. ` · {b.error}`

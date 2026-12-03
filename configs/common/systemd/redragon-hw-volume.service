@@ -1,0 +1,12 @@
+[Unit]
+Description=Headset Redragon: hardware em -6 dB para não distorcer (volume real fica no soft-mixer)
+After=wireplumber.service
+PartOf=wireplumber.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=-/usr/bin/amixer -c Headset -q sset Headphone 31
+
+[Install]
+WantedBy=wireplumber.service

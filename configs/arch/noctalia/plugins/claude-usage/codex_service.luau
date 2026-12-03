@@ -51,7 +51,7 @@ local function readAuth()
 
   local tokens = data.tokens
   if not tokens or not tokens.access_token or tokens.access_token == "" then
-    return nil, nil, "sem token ChatGPT — faça login no Codex"
+    return nil, nil, "sem token ChatGPT, faça login no Codex"
   end
 
   return tokens.access_token, tokens.account_id
@@ -88,7 +88,7 @@ local function handle429()
   else
     backoffSec = math.min(backoffSec * 2, BACKOFF_MAX_SEC)
   end
-  setTransientError(`HTTP 429 — limite de taxa, nova tentativa em {backoffSec}s`)
+  setTransientError(`HTTP 429, limite de taxa, nova tentativa em {backoffSec}s`)
   schedule()
 end
 
@@ -121,7 +121,7 @@ local function poll()
     end
 
     if res.status == 401 then
-      setPermanentError("sessão expirada — abra o Codex para renovar")
+      setPermanentError("sessão expirada, abra o Codex para renovar")
       return
     end
 

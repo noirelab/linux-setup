@@ -9,7 +9,7 @@
         "plaintext": false,
         "markdown": false,
         "scminput": false,
-        "python": true
+        "python": false
     },
     "git.openRepositoryInParentFolders": "never",
     "workbench.layoutControl.enabled": false,
@@ -98,7 +98,7 @@
     "github.copilot.nextEditSuggestions.enabled": true,
     "editor.inlineSuggest.edits.allowCodeShifting": "never",
     "workbench.secondarySideBar.defaultVisibility": "hidden",
-    "workbench.colorTheme": "Sublime MavensMate Monokai Dimmed",
+    "workbench.colorTheme": "Andromeda",
     "jupyter.askForKernelRestart": false,
     "chat.tools.terminal.autoApprove": {
         "/home/noirelab/miniconda3/envs/kivy/bin/buildozer": true,
