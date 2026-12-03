@@ -1,0 +1,5 @@
+# Runtime JS para o YouTube (sem ele faltam formatos)
+--js-runtimes node
+# Só MP4 (vídeo H.264/MP4 + áudio M4A), salvo em ~/Downloads
+-t mp4
+-o ~/Downloads/%(title)s.%(ext)s

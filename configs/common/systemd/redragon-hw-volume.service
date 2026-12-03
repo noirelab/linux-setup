@@ -1,12 +1,14 @@
 [Unit]
-Description=Headset Redragon: hardware em -6 dB para não distorcer (volume real fica no soft-mixer)
+Description=Headset Redragon: fone em -15 dB (soft-mixer faz o resto) e microfone sem ganho automático em +23 dB
 After=wireplumber.service
 PartOf=wireplumber.service
 
 [Service]
 Type=oneshot
 ExecStartPre=/usr/bin/sleep 3
-ExecStart=-/usr/bin/amixer -c Headset -q sset Headphone 31
+ExecStart=-/usr/bin/amixer -c Headset -q sset Headphone 22
+ExecStart=-/usr/bin/amixer -c Headset -q sset Mic capture 35
+ExecStart=-/usr/bin/amixer -c Headset -q sset "Auto Gain Control" off
 
 [Install]
 WantedBy=wireplumber.service

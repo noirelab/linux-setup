@@ -167,6 +167,14 @@ if confirm "Install Kitty & Nerd Fonts?"; then
         echo "    - Custom scripts deployed."
     fi
 
+    # yt-dlp: [default] brings yt-dlp-ejs, which solves YouTube's JS challenge
+    # with node (see configs/common/yt-dlp/config; it defaults to mp4 in ~/Downloads)
+    if command -v uv >/dev/null; then
+        uv tool install --force "yt-dlp[default]" >/dev/null 2>&1 && echo "    - yt-dlp installed."
+        mkdir -p ~/.config/yt-dlp
+        cp "$SCRIPT_DIR/configs/common/yt-dlp/config" ~/.config/yt-dlp/config 2>/dev/null
+    fi
+
     # Deploy wallpaper (awww, Hyprlock and SDDM all read ~/Pictures/wallpaper.jpg)
     if [ -f "$SCRIPT_DIR/configs/common/wallpapers/wallpaper.jpg" ]; then
         mkdir -p ~/Pictures
@@ -476,6 +484,21 @@ if [ "$DISTRO" == "arch" ]; then
             systemctl --user daemon-reload
             echo "    - systemd user units deployed. Enable with: systemctl --user enable --now <unit>"
         fi
+    fi
+
+    # Audio: Redragon headset (WirePlumber soft-mixer + dither, hardware levels via
+    # redragon-hw-volume.service) and mic noise reduction (EasyEffects, preset voz-limpa)
+    if confirm "Deploy audio config (headset, EasyEffects)?"; then
+        sudo pacman -S --needed --noconfirm easyeffects alsa-utils
+        mkdir -p ~/.config/wireplumber ~/.local/share/easyeffects/input ~/.config/easyeffects/db
+        cp -r "$SCRIPT_DIR/configs/common/wireplumber/"* ~/.config/wireplumber/ 2>/dev/null
+        cp "$SCRIPT_DIR/configs/common/easyeffects/input/"*.json ~/.local/share/easyeffects/input/ 2>/dev/null
+        cp "$SCRIPT_DIR/configs/common/easyeffects/db/easyeffectsrc" ~/.config/easyeffects/db/ 2>/dev/null
+        cp "$SCRIPT_DIR/configs/common/systemd/"{easyeffects,redragon-hw-volume}.service ~/.config/systemd/user/ 2>/dev/null
+        systemctl --user daemon-reload
+        systemctl --user enable redragon-hw-volume.service easyeffects.service 2>/dev/null || true
+        systemctl --user restart wireplumber 2>/dev/null || true
+        echo "    - Audio deployed. Headset settings: ~/.config/wireplumber/wireplumber.conf.d/"
     fi
 
     # chico.service runs ~/chico/chico-start.sh, so the unit alone is a dead

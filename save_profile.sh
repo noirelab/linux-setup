@@ -116,6 +116,13 @@ sync ~/.config/herdr     "$CFG/common/herdr" \
     --exclude='session.json' \
     && echo "    - herdr config saved."
 sync ~/.config/opendeck  "$CFG/common/opendeck" --exclude=plugins/ && echo "    - OpenDeck profiles saved."
+# Audio: WirePlumber rules (Redragon headset soft-mixer + dither), EasyEffects
+# input presets and settings (mic RNNoise), yt-dlp defaults (node runtime, mp4).
+sync ~/.config/wireplumber "$CFG/common/wireplumber" && echo "    - WirePlumber rules saved."
+sync ~/.local/share/easyeffects/input "$CFG/common/easyeffects/input" && echo "    - EasyEffects input presets saved."
+[ -f ~/.config/easyeffects/db/easyeffectsrc ] && mkdir -p "$CFG/common/easyeffects/db" \
+    && cp ~/.config/easyeffects/db/easyeffectsrc "$CFG/common/easyeffects/db/easyeffectsrc" && echo "    - EasyEffects settings saved."
+[ -f ~/.config/yt-dlp/config ] && mkdir -p "$CFG/common/yt-dlp" && cp ~/.config/yt-dlp/config "$CFG/common/yt-dlp/config" && echo "    - yt-dlp config saved."
 [ -f ~/.codex/config.toml ] && mkdir -p "$CFG/common/codex" && cp ~/.codex/config.toml "$CFG/common/codex/config.toml" && echo "    - Codex config saved."
 
 # VS Code: only the hand-edited files. The rest of User/ is machine state
