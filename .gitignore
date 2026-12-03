@@ -9,8 +9,15 @@ __pycache__/
 
 # Machine-local / secret-bearing
 configs/common/claude/settings.local.json
-configs/common/opencode/opencode.json.bak
-configs/common/opencode/auth.json
 
 # Secret Google Calendar iCal address: never commit
 gcal.urls
+
+# agy's OAuth client for the Noctalia usage plugin: never commit
+agy-oauth.json
+
+# Local backups of hand-edited configs
+*.bak
+*.bak[0-9]
+*.bak-*
+*.pre-*

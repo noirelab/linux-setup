@@ -56,9 +56,7 @@ The installer walks you through each section with y/n prompts.
 | **Prompt** | `fish-pure-prompt` (Starship removed) |
 | **Tmux** | Prefix `Ctrl-b`, `\|`/`-` splits, vi copy mode, mouse, 10k history |
 | **Nerd Fonts** | FiraCode + JetBrains Mono (Arch via pacman, Debian downloaded manually) |
-| **OpenCode** | AI assistant CLI — installed via `curl` + config deployed from repo |
-| **OpenCode SEO** | 25 SEO sub-skills — site audits, technical SEO, schema, content (E-E-A-T), GEO/AI search, backlinks, local SEO, maps, e-commerce, Google APIs, SPA-aware rendering |
-| **Claude Code** | CLI installed via `curl`, then `~/.agents` rules (linked into Claude, Codex and opencode), active and parked skills, hooks, agents, commands and `settings.json` restored from the repo |
+| **Claude Code** | CLI installed via `curl`, then `~/.agents` rules (linked into Claude, Codex and Antigravity), active and parked skills, hooks, agents, commands and `settings.json` restored from the repo |
 | **Claude shortcuts** | `cc` runs `claude --dangerously-skip-permissions`; `cc2` does the same with `CLAUDE_CONFIG_DIR=~/.claude-conta2`, a second Claude account with its own login and usage. Defined for fish (`config.fish` abbr + `functions/cc2.fish`) and bash (`.bashrc`) |
 | **Claude plugins** | 11 plugins re-installed from their marketplaces (claude-mem, ponytail, caveman, figma, stripe, vercel, 21st, ui-ux-pro-max, rust-analyzer-lsp, mattpocock-skills, telegram) |
 | **claude-preview** | [noirelab/claude-preview](https://github.com/noirelab/claude-preview): a kitty split next to Claude Code that previews the PDFs, decks, images, diagrams and dev server pages it makes. Cloned to `~/claude-preview`, updated on rerun |
@@ -126,12 +124,11 @@ mint-setup/
     │   ├── kitty/        # kitty.conf + theme
     │   ├── tmux/         # tmux.conf
     │   ├── agents/       # ~/.agents: AGENTS.md (global rules for Claude, Codex,
-    │   │                 #   opencode), web.md, security.md. Memory is not versioned
+    │   │                 #   Antigravity), web.md, security.md. Memory is not versioned
     │   ├── claude/       # Claude Code: settings.json, hooks/, agents/, commands/,
     │   │                 #   skills/ (active), skills-off/ (parked), plugins/
     │   │                 #   (manifests only), external-skills.json (gstack pin)
-    │   ├── opencode/     # ~/.config/opencode — config, agents, plugins, commands, skills
-    │   ├── opencode_home/# ~/.opencode — npm/ECC install root (skills, tools, prompts)
+    │   ├── antigravity/  # agents/: the reviewers converted to Antigravity (agy) subagents
     │   ├── vscode/       # VS Code User: settings, keybindings, mcp, snippets
     │   ├── btop/         # btop.conf + theme
     │   ├── alacritty/    # alacritty.toml + Noctalia theme
@@ -252,18 +249,16 @@ Interactive installer. Detects your OS and offers each section:
 
 1. System update + build tools
 2. Gaming packages
-3. Terminal & Shell (Kitty, Nerd Fonts, Fish, OpenCode, Tmux)
+3. Terminal & Shell (Kitty, Nerd Fonts, Fish, Tmux)
 4. Applications (Firefox, Discord, VS Code, Spotify, Nemo + archive support)
-5. OpenCode AI assistant
-6. OpenCode SEO Skills (25 SEO sub-skills with Python runtime)
-7. Claude Code (skills, hooks, agents, commands, settings + plugin restore, optional gstack clone)
-8. claude-preview (clone/update, its dependencies, hook and kitty socket)
+5. Claude Code (rules, skills, hooks, agents, commands, settings, enabled plugins, optional gstack clone) and Antigravity (same rules and skills, converted subagents)
+6. claude-preview (clone/update, its dependencies, hook and kitty socket)
    claude-hop (clone/update, fzf, Stop hook and kitty shortcut)
-9. Dev tools (Docker + NVIDIA toolkit, Miniconda3)
-10. Desktop config (Hyprland+Noctalia+Rofi+Dunst or GNOME/Cinnamon shortcuts)
-11. systemd user units (Arch only)
-12. Hyprlock + Hypridle (Arch only)
-13. .bashrc
+7. Dev tools (Docker + NVIDIA toolkit, Miniconda3)
+8. Desktop config (Hyprland+Noctalia+Rofi+Dunst or GNOME/Cinnamon shortcuts)
+9. systemd user units (Arch only)
+10. Hyprlock + Hypridle (Arch only)
+11. .bashrc
 
 ### `save_profile.sh`
 
@@ -278,12 +273,11 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.config/fish/` | `configs/common/fish/` (config, functions, conf.d, variables) |
 | `~/.bashrc` | `configs/common/.bashrc` |
 | `~/.tmux.conf` | `configs/common/tmux/` |
-| `~/.agents/*.md` (CLAUDE.md, Codex and opencode `AGENTS.md` link here) | `configs/common/agents/` |
+| `~/.agents/*.md` (CLAUDE.md, Codex and Antigravity `AGENTS.md` link here) | `configs/common/agents/` |
 | `~/.claude/settings.json` | `configs/common/claude/` |
 | `~/.claude/{hooks,agents,commands,skills,skills-off}/` | `configs/common/claude/` |
 | `~/.claude/plugins/*.json` | `configs/common/claude/plugins/` (manifests only) |
-| `~/.config/opencode/` | `configs/common/opencode/` (MCP headers redacted) |
-| `~/.opencode/` | `configs/common/opencode_home/` |
+| `~/.gemini/config/agents/` | `configs/common/antigravity/agents/` (skills and `AGENTS.md` are symlinks recreated by `setup.sh`) |
 | `~/.config/systemd/user/*.service` | `configs/common/systemd/` |
 | `~/.local/bin/` (text scripts only) | `configs/common/scripts/` |
 | `~/.config/{btop,alacritty,opendeck,herdr}/` | `configs/common/*/` |
@@ -329,10 +323,10 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **User paths** — Some configs reference `/home/noirelab/`. Adjust if your username differs.
 - **Noctalia replaced Waybar** — the bar/shell in use is Noctalia. The old Waybar config and its `cpu.sh` / `gpu.sh` / `window.sh` scripts are no longer versioned.
 - **Noctalia `claude-usage` plugin** — hand-written Luau plugin in `configs/arch/noctalia/plugins/claude-usage/`. The bar shows the pinned Claude, Claude (cc2) or Codex provider, selected in the click menu and saved across restarts. DeepSeek is disabled by default. Not on any registry, so this repo is its only backup.
-- **Secrets are redacted** — `save_profile.sh` rewrites every MCP header value in `opencode.json` to `REPLACE_ME`. Fill them back in after running `setup.sh`. `~/.claude/settings.local.json` is never copied.
-- **Large skills are pinned, not vendored** — `gstack` is cloned from `github.com/garrytan/gstack` at the commit recorded in `configs/common/claude/external-skills.json`; the SEO skill comes from `install-opencode-seo.sh`.
+- **Secrets are redacted** — the Noctalia `agy_service.luau` reads agy's OAuth client from `~/.config/noctalia/agy-oauth.json` (chmod 600, not versioned); copy it from the old machine. `~/.agents/memory` is never saved. `~/.claude/settings.local.json` is never copied.
+- **Large skills are pinned, not vendored** — `gstack` is cloned from `github.com/garrytan/gstack` at the commit recorded in `configs/common/claude/external-skills.json`.
 - **Nava hub plugin**: hand-written Luau plugin in `configs/arch/noctalia/plugins/hub/`, only backed up here. The calendar reads Google Calendar through the secret iCal address of each calendar, one per line in `~/.config/noctalia/gcal.urls`, created by hand (Google Calendar > Settings > calendar > "Secret address in iCal format"). That file is in `.gitignore` and must never be committed, since the address gives read access to the calendar. `gcal.py` caches each feed in `~/.cache/noctalia-hub` for 10 minutes and needs `python-recurring-ical-events`, installed by `setup.sh`. Without the file the calendar just shows no events.
-- **Second Claude account (`cc2`)**: `~/.claude-conta2` is not versioned. On a new machine run `cc2` once and log in with the second account; the Noctalia `claude-usage` plugin reads `~/.claude-conta2/.credentials.json` to show its usage. Section 7 links `CLAUDE.md` and every skill in `~/.claude/skills` into `~/.claude-conta2` and points its `autoMemoryDirectory` at `~/.agents/memory`, so both accounts follow the same rules and skills; log in with `cc2` before running it, or rerun it after. Plugins from the manifests are installed in both accounts; `settings.json` stays per account. Both shortcuts skip permission prompts, so use them only in trusted directories.
+- **Second Claude account (`cc2`)**: no longer restored by `setup.sh`. The `cc2` shortcut still works if you log in once; it gets its own rules and skills.
 - **Telegram `/tg`**: the `telegram` plugin is installed but kept **disabled** on purpose. Its server runs in every session where it is enabled and kills the previous bot, so any new window would steal the bot. `handoff.sh` enables it only for the `claude-tg` tmux session, with the same account, model and permission mode as the session it came from. The bot token lives in `~/.claude/channels/telegram/.env` (mode 600) and is never versioned: create a bot with @BotFather, put the token in `/tmp/telegram-token.txt` with `nano`, run `~/.claude/skills/tg/set-token.sh`, then run `/tg sair` once and pair with `/telegram:access pair <code>` + `/telegram:access policy allowlist`. `cc2` shares the skill and the bot state through symlinks in `~/.claude-conta2`, so log in with `cc2` before running section 7, or rerun it after. Whoever controls the paired Telegram account can run commands on this machine without prompts, so keep two-step verification on.
 - **Claude plugins** — restored with `claude plugin marketplace add` + `claude plugin install`, driven by the two manifest JSONs. The ~770M plugin cache is re-downloaded, not stored.
 - **chico** — `Super+\` POSTs to `/run/user/1000/chico-trigger.sock`; `chico.service` is started from the Hyprland autostart chain (needs `WAYLAND_DISPLAY` in the systemd user env first).

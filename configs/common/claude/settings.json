@@ -155,7 +155,6 @@
     "caveman@caveman": false,
     "stripe@claude-plugins-official": false,
     "21st@21st": false,
-    "ecc@ecc": false,
     "telegram@claude-plugins-official": false,
     "watch@claude-video": true
   },
@@ -230,8 +229,8 @@
     "enabled": true,
     "mode": "hold"
   },
+  "autoMemoryDirectory": "/home/noirelab/.agents/memory",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "voiceEnabled": true,
-  "autoMemoryDirectory": "/home/noirelab/.agents/memory"
+  "voiceEnabled": true
 }

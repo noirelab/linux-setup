@@ -1,6 +1,6 @@
 # Instruções globais
 
-Valem para qualquer agente (Claude Code, Codex, opencode) em qualquer projeto.
+Valem para qualquer agente (Claude Code, Codex, Antigravity) em qualquer projeto.
 O `AGENTS.md` ou `CLAUDE.md` do projeto complementa estas regras e, quando
 conflitar, prevalece, exceto nas seções de chaves e de git.
 

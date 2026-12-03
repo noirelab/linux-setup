@@ -152,25 +152,6 @@ if confirm "Install Kitty & Nerd Fonts?"; then
     mkdir -p ~/.config/kitty
     cp -r "$SCRIPT_DIR/configs/common/kitty/"* ~/.config/kitty/ 2>/dev/null
 
-    # Deploy OpenCode (~/.config/opencode + ~/.opencode)
-    if [ -d "$SCRIPT_DIR/configs/common/opencode" ]; then
-        mkdir -p ~/.config/opencode
-        cp -r "$SCRIPT_DIR/configs/common/opencode/"* ~/.config/opencode/ 2>/dev/null
-        echo "    - OpenCode config deployed."
-        if grep -q "REPLACE_ME" ~/.config/opencode/opencode.json 2>/dev/null; then
-            echo -e "${YELLOW}    ! opencode.json has redacted MCP headers. Fill in REPLACE_ME with your API keys.${NC}"
-        fi
-    fi
-
-    if [ -d "$SCRIPT_DIR/configs/common/opencode_home" ]; then
-        mkdir -p ~/.opencode
-        cp -r "$SCRIPT_DIR/configs/common/opencode_home/"* ~/.opencode/ 2>/dev/null
-        echo "    - OpenCode home deployed ($(ls "$SCRIPT_DIR/configs/common/opencode_home/skills" 2>/dev/null | wc -l) skills)."
-        if [ -f ~/.opencode/package.json ] && command -v npm &> /dev/null; then
-            (cd ~/.opencode && npm install --silent) && echo "    - OpenCode home deps installed."
-        fi
-    fi
-
     # Deploy Fish (config, functions, conf.d, variables)
     if [ -d "$SCRIPT_DIR/configs/common/fish" ]; then
         mkdir -p ~/.config/fish
@@ -252,22 +233,6 @@ if confirm "Install Applications (Code, Spotify, Discord, Firefox)?"; then
     fi
 fi
 
-# --- 3.5 OPENCODE ---
-if confirm "Install OpenCode (AI Assistant)?"; then
-    echo -e "${GREEN}[+] Installing OpenCode...${NC}"
-    curl -fsSL https://opencode.ai/install | bash
-fi
-
-# --- 3.6 OPENCODE SEO SKILLS ---
-if confirm "Install OpenCode SEO Skills (25 skills, python3 required)?"; then
-    echo -e "${GREEN}[+] Installing OpenCode SEO Skills...${NC}"
-    if [ -f "$SCRIPT_DIR/install-opencode-seo.sh" ]; then
-        bash "$SCRIPT_DIR/install-opencode-seo.sh"
-    else
-        echo -e "${YELLOW}Warning: install-opencode-seo.sh not found. Skipping.${NC}"
-    fi
-fi
-
 # --- 3.7 CLAUDE CODE ---
 if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     echo -e "${GREEN}[+] Restoring Claude Code...${NC}"
@@ -285,15 +250,15 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     # is not versioned; copy it from the old machine if you want it back.
     AGENTS_SRC="$SCRIPT_DIR/configs/common/agents"
     if [ -d "$AGENTS_SRC" ]; then
-        mkdir -p ~/.agents/memory ~/.codex ~/.config/opencode
+        mkdir -p ~/.agents/memory ~/.codex ~/.gemini
         cp "$AGENTS_SRC/"*.md ~/.agents/
-        for link in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.config/opencode/AGENTS.md; do
+        for link in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.gemini/AGENTS.md; do
             # keep a hand-written file instead of silently replacing it
             [ -f "$link" ] && [ ! -L "$link" ] && mv "$link" "$link.bak" && echo "    - $link moved to $link.bak"
             ln -sfn ~/.agents/AGENTS.md "$link"
         done
         [ -f ~/.agents/memory/MEMORY.md ] || printf '# Memória\n\n' > ~/.agents/memory/MEMORY.md
-        echo "    - ~/.agents rules linked into Claude, Codex and opencode."
+        echo "    - ~/.agents rules linked into Claude, Codex and Antigravity."
     fi
     [ -f "$CLAUDE_SRC/settings.json" ] && cp "$CLAUDE_SRC/settings.json" ~/.claude/settings.json
     for d in hooks agents commands skills skills-off; do
@@ -302,19 +267,16 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     chmod +x ~/.claude/hooks/* 2>/dev/null
     echo "    - Skills, hooks, agents, commands and settings deployed."
 
-    # Plugins: re-add marketplaces, then reinstall each plugin from its manifest.
-    if command -v jq &> /dev/null && [ -f "$CLAUDE_SRC/plugins/known_marketplaces.json" ]; then
-        # Both accounts get the same plugins; cc2 (~/.claude-conta2) only when it exists.
-        for cfg in ~/.claude ~/.claude-conta2; do
-            [ -d "$cfg" ] || continue
-            jq -r 'to_entries[] | select(.value.source.source == "github") | .value.source.repo' \
-                "$CLAUDE_SRC/plugins/known_marketplaces.json" | while read -r repo; do
-                CLAUDE_CONFIG_DIR="$cfg" claude plugin marketplace add "$repo" 2>/dev/null && echo "    - marketplace ($cfg): $repo"
-            done
-
-            jq -r '.plugins | keys[]' "$CLAUDE_SRC/plugins/installed_plugins.json" 2>/dev/null | while read -r plugin; do
-                CLAUDE_CONFIG_DIR="$cfg" claude plugin install "$plugin" --scope user 2>/dev/null && echo "    - plugin ($cfg): $plugin"
-            done
+    # Plugins: re-add marketplaces, then install only the plugins that
+    # settings.json enables (disabled ones stay uninstalled on a new machine).
+    if command -v jq &> /dev/null && [ -f "$CLAUDE_SRC/plugins/known_marketplaces.json" ] && [ -f "$CLAUDE_SRC/settings.json" ]; then
+        jq -r 'to_entries[] | select(.value.source.source == "github") | .value.source.repo' \
+            "$CLAUDE_SRC/plugins/known_marketplaces.json" | while read -r repo; do
+            claude plugin marketplace add "$repo" 2>/dev/null && echo "    - marketplace: $repo"
+        done
+        jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' \
+            "$CLAUDE_SRC/settings.json" | while read -r plugin; do
+            claude plugin install "$plugin" --scope user 2>/dev/null && echo "    - plugin: $plugin"
         done
     else
         echo -e "${YELLOW}    ! jq missing or no plugin manifest. Skipping plugin restore.${NC}"
@@ -328,40 +290,24 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     if [ -d ~/.claude/skills/tg ]; then
         command -v bun &> /dev/null || curl -fsSL https://bun.sh/install | bash
         env -u CLAUDE_CONFIG_DIR claude plugin disable telegram@claude-plugins-official --scope user >/dev/null 2>&1
-        # Second account (cc2): same skill and same bot state as the main one
-        if [ -d ~/.claude-conta2 ]; then
-            mkdir -p ~/.claude-conta2/channels ~/.claude/channels/telegram
-            [ -e ~/.claude-conta2/channels/telegram ] || ln -s ~/.claude/channels/telegram ~/.claude-conta2/channels/telegram
-            CLAUDE_CONFIG_DIR=~/.claude-conta2 claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1
-            CLAUDE_CONFIG_DIR=~/.claude-conta2 claude plugin install telegram@claude-plugins-official --scope user >/dev/null 2>&1
-            CLAUDE_CONFIG_DIR=~/.claude-conta2 claude plugin disable telegram@claude-plugins-official --scope user >/dev/null 2>&1
-        fi
         [ -f ~/.claude/channels/telegram/.env ] || echo -e "${YELLOW}    ! Telegram: put the bot token in /tmp/telegram-token.txt (nano) and run ~/.claude/skills/tg/set-token.sh${NC}"
         echo "    - Telegram /tg skill ready (plugin enabled only in the claude-tg session)."
     fi
 
-    # Second account (cc2): share CLAUDE.md, every skill and the memory with
-    # the main account, so a skill or memory added once works in both. Skills
-    # are linked one by one because ~/.claude-conta2/skills/synced belongs to
-    # Claude Code itself; links to skills parked in skills-off are dropped.
-    if [ -d ~/.claude-conta2 ]; then
-        mkdir -p ~/.claude-conta2/skills
-        ln -sfn ~/.claude/CLAUDE.md ~/.claude-conta2/CLAUDE.md
-        find ~/.claude-conta2/skills -maxdepth 1 -xtype l -delete
-        for s in ~/.claude/skills/*; do
-            [ -e ~/.claude-conta2/skills/"$(basename "$s")" ] || ln -s "$s" ~/.claude-conta2/skills/
-        done
-        S2=~/.claude-conta2/settings.json
-        [ -f "$S2" ] || echo '{}' > "$S2"
-        if command -v jq &> /dev/null \
-            && jq --arg d "$HOME/.agents/memory" '.autoMemoryDirectory = $d' "$S2" > "$S2.tmp"; then
-            mv "$S2.tmp" "$S2"
-            echo "    - cc2 shares CLAUDE.md, skills and ~/.agents/memory with the main account."
-        else
-            rm -f "$S2.tmp"
-            echo -e "${YELLOW}    ! cc2: set autoMemoryDirectory to $HOME/.agents/memory in $S2 by hand (jq missing or invalid JSON)${NC}"
-        fi
-    fi
+    # Antigravity (agy): AGENTS.md is linked above; skills are linked one by
+    # one from ~/.claude/skills (same SKILL.md format; synced/ and the gstack
+    # router are Claude-only); subagents are the reviewers converted to agy's
+    # format (read_file/run_command tools, model inherit).
+    mkdir -p ~/.gemini/config/skills ~/.gemini/config/agents
+    find ~/.gemini/config/skills -maxdepth 1 -xtype l -delete
+    for s in ~/.claude/skills/*/; do
+        n=$(basename "$s")
+        case "$n" in synced|gstack) continue ;; esac
+        [ -f "$s/SKILL.md" ] && ln -sfn "${s%/}" ~/.gemini/config/skills/"$n"
+    done
+    [ -d "$SCRIPT_DIR/configs/common/antigravity/agents" ] \
+        && cp "$SCRIPT_DIR/configs/common/antigravity/agents/"*.md ~/.gemini/config/agents/
+    echo "    - Antigravity: skills linked, subagents deployed."
 
     # gstack lives in its own git repo (too large to vendor here).
     GSTACK_JSON="$CLAUDE_SRC/external-skills.json"

@@ -62,14 +62,6 @@
     ],
     "ecc@ecc": [
       {
-        "scope": "user",
-        "installPath": "/home/noirelab/.claude/plugins/cache/ecc/ecc/2.2.3",
-        "version": "2.2.3",
-        "installedAt": "2026-10-04T20:55:45.103Z",
-        "lastUpdated": "2026-10-04T20:55:45.103Z",
-        "gitCommitSha": "ef648e01899ba3e8dc6371642deaaf64b4477775"
-      },
-      {
         "scope": "project",
         "projectPath": "/home/noirelab/ab/with-ecc",
         "installPath": "/home/noirelab/.claude/plugins/cache/ecc/ecc/2.2.3",

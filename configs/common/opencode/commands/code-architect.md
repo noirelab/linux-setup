@@ -1,1 +1,0 @@
-/home/noirelab/code/opencode-power-pack/commands/code-architect.md

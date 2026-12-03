@@ -43,7 +43,7 @@ CLAUDE_DST="$CFG/common/claude"
 mkdir -p "$CLAUDE_DST/plugins"
 
 # Global agent rules: ~/.agents holds AGENTS.md (+ web.md, security.md) for
-# Claude, Codex and opencode; ~/.claude/CLAUDE.md is a symlink to it.
+# Claude, Codex and Antigravity; ~/.claude/CLAUDE.md is a symlink to it.
 # memory/ is never saved: it is personal and this repo is public.
 sync ~/.agents "$CFG/common/agents" --exclude=memory --exclude=skills \
     && echo "    - ~/.agents rules saved (memory excluded)."
@@ -56,7 +56,7 @@ sync ~/.claude/commands "$CLAUDE_DST/commands"
 echo "    - settings.json, hooks, agents, commands saved."
 
 # Skills: gstack and seo are huge upstream installs restored by their own
-# installers (see external-skills.json / install-opencode-seo.sh), not vendored.
+# installers (see external-skills.json), not vendored.
 # synced/ is managed by Claude Code and is named after account ids: never saved.
 sync ~/.claude/skills "$CLAUDE_DST/skills" --exclude=gstack/ --exclude=seo/ --exclude=synced/
 echo "    - Claude skills saved ($(ls "$CLAUDE_DST/skills" 2>/dev/null | wc -l) skills, gstack/seo excluded)."
@@ -83,26 +83,11 @@ if [ -d ~/.claude/skills/gstack/.git ]; then
     echo "    - gstack pinned in external-skills.json."
 fi
 
-# --- 3. OPENCODE ---
-echo "[+] Backing up OpenCode..."
-# ~/.config/opencode (skills/seo holds a 1.4G venv + browser bundle; the SEO
-# skill is reinstalled by install-opencode-seo.sh)
-sync ~/.config/opencode "$CFG/common/opencode" \
-    --exclude=skills/seo/bin/ \
-    --exclude='opencode.json.bak'
-
-# opencode.json carries MCP auth headers. Never commit them.
-if [ -f "$CFG/common/opencode/opencode.json" ]; then
-    jq '(.mcp // {}) |= with_entries(.value.headers? //= {} | .value.headers |= with_entries(.value = "REPLACE_ME"))' \
-        "$CFG/common/opencode/opencode.json" > "$CFG/common/opencode/opencode.json.tmp" \
-        && mv "$CFG/common/opencode/opencode.json.tmp" "$CFG/common/opencode/opencode.json" \
-        && echo "    - opencode.json saved (MCP headers redacted)."
-fi
-
-# ~/.opencode (npm/ECC install root: skills, commands, tools, prompts...)
-# bin/ and dist/ are build artifacts from `npm install`.
-sync ~/.opencode "$CFG/common/opencode_home" --exclude=bin/ --exclude=dist/
-echo "    - OpenCode home saved ($(ls "$CFG/common/opencode_home/skills" 2>/dev/null | wc -l) skills)."
+# --- 3. ANTIGRAVITY (agy) ---
+echo "[+] Backing up Antigravity..."
+# Rules and skills are symlinks to ~/.agents and ~/.claude/skills that
+# setup.sh recreates; only the converted subagents are saved.
+sync ~/.gemini/config/agents "$CFG/common/antigravity/agents" && echo "    - Antigravity subagents saved."
 
 # --- 4. SYSTEMD USER UNITS ---
 sync ~/.config/systemd/user "$CFG/common/systemd" --exclude='*.wants/'
@@ -154,7 +139,7 @@ if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ]; then
     # systeminfo reports configProvider: lua). Only the Lua tree is live.
     sync ~/.config/hypr     "$CFG/arch/hypr" --exclude=source/ --exclude=hyprland.conf \
         && echo "    - Hyprland (Lua config) saved."
-    sync ~/.config/noctalia "$CFG/arch/noctalia" && echo "    - Noctalia (config + plugins) saved."
+    sync ~/.config/noctalia "$CFG/arch/noctalia" --exclude=agy-oauth.json --exclude=gcal.urls && echo "    - Noctalia (config + plugins) saved."
     sync ~/.config/rofi     "$CFG/arch/rofi"     && echo "    - Rofi saved."
     sync ~/.config/dunst    "$CFG/arch/dunst"    && echo "    - Dunst saved."
     sync ~/.config/gtk-3.0  "$CFG/arch/gtk-3.0"  && echo "    - GTK config saved."
