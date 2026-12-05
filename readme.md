@@ -69,7 +69,7 @@ The installer walks you through each section with y/n prompts.
 | Component | Details |
 |---|---|
 | **Hyprland** | Dwindle layout, 7px gaps, opaque windows (only the kitty background is translucent, 62%), blur, shadow, smooth animations |
-| **Noctalia** | Current bar and shell: launcher, centered hub clock, capsule groups (volume, battery, tray), plus the local usage plugin. Click its bar item to pin Claude, Claude (cc2) or Codex session and weekly usage; DeepSeek polling is off by default. The bar also runs on the vertical `HDMI-A-1` monitor, without the media widget |
+| **Noctalia** | Current bar and shell: launcher, centered hub clock, capsule groups (volume, battery, tray), plus the local usage plugin. Click its bar item to pin Claude or Antigravity session and weekly usage; DeepSeek polling is off by default. The bar also runs on the vertical `HDMI-A-1` monitor, without the media widget |
 | **Nava hub** | Local Noctalia plugin that replaces the stock control center. Opened from the bar clock, volume, battery and media widgets: live performance, system shortcuts, volume with input/output device selectors, media, power, and a month calendar with Google Calendar events |
 | **awww** | Wallpaper daemon (`awww-daemon.service`), started from Hyprland autostart |
 | **Rofi** | App launcher with Catppuccin Mocha theme, JetBrains Mono font |
@@ -326,7 +326,7 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **Keyboard layout** — Set to Brazilian (`kb_layout = br`) in Hyprland. Edit `configs/arch/hypr/config/inputs.lua` to change.
 - **User paths** — Some configs reference `/home/noirelab/`. Adjust if your username differs.
 - **Noctalia replaced Waybar** — the bar/shell in use is Noctalia. The old Waybar config and its `cpu.sh` / `gpu.sh` / `window.sh` scripts are no longer versioned.
-- **Noctalia `claude-usage` plugin** — hand-written Luau plugin in `configs/arch/noctalia/plugins/claude-usage/`. The bar shows the pinned Claude, Claude (cc2) or Codex provider, selected in the click menu and saved across restarts. DeepSeek is disabled by default. Not on any registry, so this repo is its only backup.
+- **Noctalia `claude-usage` plugin** — hand-written Luau plugin in `configs/arch/noctalia/plugins/claude-usage/`. The bar shows the pinned Claude or Antigravity provider, selected in the click menu and saved across restarts. DeepSeek is disabled by default. Not on any registry, so this repo is its only backup.
 - **Secrets are redacted** — the Noctalia `agy_service.luau` reads agy's OAuth client from `~/.config/noctalia/agy-oauth.json` (chmod 600, not versioned); copy it from the old machine. `~/.agents/memory` is never saved. `~/.claude/settings.local.json` is never copied.
 - **Large skills are pinned, not vendored** — `gstack` is cloned from `github.com/garrytan/gstack` at the commit recorded in `configs/common/claude/external-skills.json`.
 - **Nava hub plugin**: hand-written Luau plugin in `configs/arch/noctalia/plugins/hub/`, only backed up here. The calendar reads Google Calendar through the secret iCal address of each calendar, one per line in `~/.config/noctalia/gcal.urls`, created by hand (Google Calendar > Settings > calendar > "Secret address in iCal format"). That file is in `.gitignore` and must never be committed, since the address gives read access to the calendar. `gcal.py` caches each feed in `~/.cache/noctalia-hub` for 10 minutes and needs `python-recurring-ical-events`, installed by `setup.sh`. Without the file the calendar just shows no events.

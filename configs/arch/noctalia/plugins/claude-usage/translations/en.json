@@ -12,10 +12,6 @@
       "label": "Credentials file",
       "description": "Path to Claude Code's OAuth credentials file."
     },
-    "credentials_path_2": {
-      "label": "Credentials file (cc2)",
-      "description": "OAuth credentials of the second Claude Code account."
-    },
     "warn_percent": {
       "label": "Warning threshold (%)",
       "description": "Usage percentage at which the widget switches to the warning color."
@@ -36,14 +32,6 @@
       "label": "Low balance threshold",
       "description": "Balance below this value switches the widget to the warning color."
     },
-    "codex_poll_seconds": {
-      "label": "Codex refresh interval (seconds)",
-      "description": "How often to poll the Codex usage endpoint. Minimum 30s."
-    },
-    "codex_auth_path": {
-      "label": "Codex auth file",
-      "description": "Codex auth.json with tokens.access_token and tokens.account_id."
-    },
     "show_label": {
       "label": "Show label"
     },
@@ -51,12 +39,6 @@
       "description": "Prefix the percentage with \"5h\"."
     },
     "show_label_week": {
-      "description": "Prefix the percentage with \"7d\"."
-    },
-    "show_label_codex_session": {
-      "description": "Prefix the percentage with \"5h\"."
-    },
-    "show_label_codex_week": {
       "description": "Prefix the percentage with \"7d\"."
     },
     "agy_poll_seconds": {

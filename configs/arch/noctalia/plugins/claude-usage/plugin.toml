@@ -1,19 +1,17 @@
-# Claude Usage — shows the Claude Code 5-hour session limit and the weekly
+# Claude Usage: shows the Claude Code 5-hour session limit and the weekly
 # limit in the bar at the same time, polling Anthropic's own OAuth usage
-# endpoint (the same one the `claude` CLI uses for `/status`). Also shows
-# the Codex primary (5h) and secondary (weekly) rate-limit windows, polling
-# the same endpoint the Codex CLI uses for `/status`.
+# endpoint (the same one the `claude` CLI uses for `/status`).
 
 id = "noirelab/claude-usage"
 name = "Claude Usage"
-version = "1.4.0"
+version = "1.5.0"
 plugin_api = 21
 author = "noirelab"
 license = "MIT"
 dependencies = []
-tags = ["monitor", "claude", "codex", "antigravity"]
+tags = ["monitor", "claude", "antigravity"]
 icon = "sparkles"
-description = "Pin Claude, Codex or Antigravity usage to the bar and switch providers from a menu."
+description = "Pin Claude or Antigravity usage to the bar and switch providers from a menu."
 
 [[setting]]
 key = "enable_deepseek"
@@ -38,13 +36,6 @@ type = "string"
 label_key = "settings.credentials_path.label"
 description_key = "settings.credentials_path.description"
 default = "~/.claude/.credentials.json"
-
-[[setting]]
-key = "credentials_path_2"
-type = "string"
-label_key = "settings.credentials_path_2.label"
-description_key = "settings.credentials_path_2.description"
-default = "~/.claude-conta2/.credentials.json"
 
 [[setting]]
 key = "warn_percent"
@@ -91,24 +82,6 @@ min = 0.0
 max = 100000.0
 
 [[setting]]
-key = "codex_poll_seconds"
-type = "int"
-label_key = "settings.codex_poll_seconds.label"
-description_key = "settings.codex_poll_seconds.description"
-default = 90
-min = 30
-max = 1800
-step = 10
-
-[[setting]]
-key = "codex_auth_path"
-type = "file"
-extensions = [".json"]
-label_key = "settings.codex_auth_path.label"
-description_key = "settings.codex_auth_path.description"
-default = "~/.codex/auth.json"
-
-[[setting]]
 key = "agy_poll_seconds"
 type = "int"
 label_key = "settings.agy_poll_seconds.label"
@@ -127,16 +100,8 @@ id = "usage_service"
 entry = "usage_service.luau"
 
 [[service]]
-id = "usage2_service"
-entry = "usage2_service.luau"
-
-[[service]]
 id = "deepseek_service"
 entry = "deepseek_service.luau"
-
-[[service]]
-id = "codex_service"
-entry = "codex_service.luau"
 
 [[widget]]
 id = "pinned"
@@ -146,7 +111,7 @@ entry = "widget_pinned.luau"
 id = "picker"
 entry = "panel_picker.luau"
 width = 340
-height = 620
+height = 400
 placement = "floating"
 position = "auto"
 open_near_click = true
@@ -177,25 +142,3 @@ entry = "widget_week.luau"
 [[widget]]
 id = "deepseek"
 entry = "widget_deepseek.luau"
-
-[[widget]]
-id = "codex_session"
-entry = "widget_codex_session.luau"
-
-  [[widget.setting]]
-  key = "show_label"
-  type = "bool"
-  label_key = "settings.show_label.label"
-  description_key = "settings.show_label_codex_session.description"
-  default = true
-
-[[widget]]
-id = "codex_week"
-entry = "widget_codex_week.luau"
-
-  [[widget.setting]]
-  key = "show_label"
-  type = "bool"
-  label_key = "settings.show_label.label"
-  description_key = "settings.show_label_codex_week.description"
-  default = true

@@ -15,8 +15,6 @@ local TRACK = "#ffffff14"
 
 local PROVIDERS = {
   { key = "claude", title = "Claude", state = "usage", logo = "claude-logo.svg" },
-  { key = "claude2", title = "Claude (cc2)", state = "usage2", logo = "claude-logo.svg" },
-  { key = "codex", title = "Codex", state = "codex", glyph = "brand-openai" },
   { key = "agy", title = "Antigravity", state = "agy", glyph = "brand-google" },
 }
 
@@ -109,12 +107,6 @@ end
 
 -- Every provider reduces to a list of { label, percent used, reset }.
 local function windows(p, data)
-  if p.key == "codex" then
-    return {
-      { "Sessão 5h", data.primaryPercent, data.primaryResetsAt },
-      { "Semana", data.secondaryPercent, data.secondaryResetsAt },
-    }
-  end
   if p.key == "agy" then
     -- agy's own quota is the Gemini bucket; Claude/GPT inside agy only shows once used.
     local list = { { "Gemini, 5h", data.geminiPercent, data.geminiResetsAt } }
@@ -138,7 +130,7 @@ local function levelColor(percent)
   return ACCENT
 end
 
--- One line of label, reset and percent over a thin bar keeps four cards on screen.
+-- One line of label, reset and percent over a thin bar keeps the cards compact.
 local function meter(label, percent, reset)
   local color = levelColor(percent)
   local left = resetRemaining(reset)

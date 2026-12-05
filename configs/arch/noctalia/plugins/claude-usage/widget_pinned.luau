@@ -46,8 +46,8 @@ local function resetRemaining(value)
   return `{math.max(1, minutes)}min`
 end
 
-local TITLES = { claude = "Claude", claude2 = "Claude (cc2)", codex = "Codex", agy = "Antigravity" }
-local STATES = { claude = "usage", claude2 = "usage2", codex = "codex", agy = "agy" }
+local TITLES = { claude = "Claude", agy = "Antigravity" }
+local STATES = { claude = "usage", agy = "agy" }
 
 local function savedProvider()
   local dir = noctalia.pluginDataDir()
@@ -67,9 +67,6 @@ local function windows(provider, usage)
     local used = (usage.fiveHourPercent or 0) > 0 or (usage.sevenDayPercent or 0) > 0
     local third = used and (usage.fiveHourPercent or 0) or nil
     return usage.geminiPercent, third, usage.geminiResetsAt, usage.fiveHourResetsAt
-  end
-  if provider == "codex" then
-    return usage.primaryPercent, usage.secondaryPercent, usage.primaryResetsAt, usage.secondaryResetsAt
   end
   return usage.fiveHourPercent, usage.sevenDayPercent, usage.fiveHourResetsAt, usage.sevenDayResetsAt
 end
@@ -101,10 +98,10 @@ local function render()
   local warn = tonumber(noctalia.getConfig("warn_percent")) or 90
 
   local pluginDir = noctalia.pluginDir()
-  if (provider == "claude" or provider == "claude2") and pluginDir then
+  if provider == "claude" and pluginDir then
     barWidget.setImage(pluginDir .. "/claude-logo.svg", false, 17, 17)
   else
-    barWidget.setGlyph(provider == "codex" and "brand-openai" or "brand-google")
+    barWidget.setGlyph("brand-google")
   end
   -- The bar may squeeze this capsule beside other widgets. The logo names
   -- the provider; the two numbers are session/week usage in that order.
@@ -117,18 +114,11 @@ local function render()
   local color = hot and "error" or "secondary"
   barWidget.setColor(color)
   barWidget.setGlyphColor(color)
-  local tooltip = block(provider, usage)
-  if provider == "claude" or provider == "claude2" then
-    local other = provider == "claude" and "claude2" or "claude"
-    tooltip ..= "\n\n" .. block(other, noctalia.state.get(STATES[other]) or {})
-  end
-  barWidget.setTooltip(tooltip)
+  barWidget.setTooltip(block(provider, usage))
 end
 
 noctalia.state.watch(PIN_KEY, render)
 noctalia.state.watch("usage", render)
-noctalia.state.watch("usage2", render)
-noctalia.state.watch("codex", render)
 noctalia.state.watch("agy", render)
 
 function update()
