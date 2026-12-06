@@ -67,6 +67,16 @@ Sem eu pedir (esta regra já é o pedido, inclusive para usar subagents):
   webhook ou pagamento, ler `~/.agents/security.md` (rate limiting, authz,
   headers, segredos). Segurança entra no desenho da feature, não no fim.
 
+## Obsidian
+
+Vault em `~/Documents/Obsidian Vault`.
+
+- TUDO tem data: toda nota criada ou editada leva `data: AAAA-MM-DD` no
+  frontmatter (não trocar uma `data` existente); marcos, decisões e registros no
+  texto também levam data absoluta.
+- Antes de mexer no vault, ler as memórias da seção Obsidian do `MEMORY.md`
+  (flashcards e imagens: `obsidian-flashcards-anki`).
+
 ## Memória
 
 A memória mora em `~/.agents/memory/` e é a mesma para todos os agentes.

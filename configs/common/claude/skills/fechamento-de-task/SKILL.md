@@ -53,7 +53,7 @@ Entregue no chat, em PT-BR:
 ## 2. Mensagem do PR
 
 Salve em `~/Downloads/<CARD>_<Tema>/mensagem PR #<card>.md` e mostre no chat. É o `--body-file` do comando da
-seção 6. Estrutura:
+seção 7. Estrutura:
 
 ```
 ## [<card>] <título da task>
@@ -160,10 +160,26 @@ rode com `NODE_PATH=<pasta>/node_modules` para o `apply_theme.js` achar o jszip.
 texto com `uv run --no-project --with "markitdown[pptx]" markitdown <deck>`. Sem LibreOffice, a conferência visual
 não roda: diga isso ao usuário e peça para abrir o deck.
 
-## 6. Resposta final
+## 6. Registro no Obsidian (só no ABIGS IA)
+
+Sempre que o fechamento for de task do ABIGS IA, atualizar `~/Documents/Obsidian Vault/LAMIA/ABIGIS/`:
+
+1. `Tarefas/<Fase> - <Título curto>.md`: criar, ou atualizar se já existe. Seguir o formato das notas vizinhas:
+   frontmatter (`tags: [abigs/tarefa]`, `fase`, `card`, `prs`, `status`, `inicio`, `fim`), links para `[[ABIGS IA]]`,
+   semanas e conceitos, "O que me foi pedido", "O que fiz", "Minhas anotações" e a mensagem do PR. Sem PR aberto
+   ainda: `prs: []` e `status: aguardando PR`. No fechamento seguinte, completar o número e o status das pendentes.
+2. `Semanas/<AAAA-Wnn>.md` (semana ISO, `date +%G-W%V`): criar se faltar, ligando com a anterior; acrescentar a
+   tarefa, os marcos e os commits da semana (`git log --author`).
+3. `Conceitos/`: reaproveitar os existentes; criar um só para assunto realmente novo.
+4. `ABIGS IA.md`: linha na tabela de tarefas, semana e conceito novos, pendências.
+
+Editar sem reescrever o arquivo inteiro: o que está em "Minhas anotações" é do usuário e não muda. Sem segredo, host
+do ERP, CNPJ ou CPF real nas notas.
+
+## 7. Resposta final
 
 No chat, nesta ordem: overview, tabela de arquivos, mensagem do PR (texto pronto para colar), a árvore da pasta
-`~/Downloads/<CARD>_<Tema>/`, o que não foi verificado (ex.: conferência visual do deck sem LibreOffice) e, por último,
+`~/Downloads/<CARD>_<Tema>/`, as notas do Obsidian criadas ou alteradas, o que não foi verificado (ex.: conferência visual do deck sem LibreOffice) e, por último,
 o comando único abaixo. Commit, push e abertura do PR esperam autorização: o agente não roda o comando, entrega para o
 usuário rodar (no ABIGS IA o guardrail bloqueia commit e push pelo agente).
 

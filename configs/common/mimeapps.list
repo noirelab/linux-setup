@@ -12,3 +12,4 @@ application/pdf=firefox.desktop
 x-scheme-handler/curseforge=curseforge.desktop
 x-scheme-handler/cfauth=curseforge.desktop
 application/vnd.openxmlformats-officedocument.presentationml.presentation=pptx-to-slides.desktop
+x-scheme-handler/jetbrains=jetbrainsd.desktop

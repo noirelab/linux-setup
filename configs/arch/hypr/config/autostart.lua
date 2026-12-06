@@ -2,8 +2,6 @@
 -- if you dont use UWSM add your auto start programs here, otherwise use XDG autostart https://wiki.archlinux.org/title/XDG_Autostart
 
 hl.on("hyprland.start", function ()
-    -- chico needs WAYLAND_DISPLAY in the systemd user env, so chain it after the import
-    hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start chico.service'")
     -- opendeck starts hidden to tray (--hide); same env import chain as chico
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start opendeck.service'")
     -- elephant feeds walker (SUPER+Space); graphical-session.target never activates here
