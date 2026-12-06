@@ -56,7 +56,7 @@ hl.bind(mainMod .. " + C",          hl.dsp.exec_cmd(launchPrefix .. CALCULATOR))
 hl.bind(mainMod .. " + W",          hl.dsp.exec_cmd(launchPrefix .. BROWSER))
 hl.bind(mainMod .. " + G",          hl.dsp.exec_cmd("xdg-open https://gemini.google.com"))
 hl.bind(mainMod .. " + slash",      hl.dsp.exec_cmd(launchPrefix .. "discord"))
-hl.bind(mainMod .. " + backslash",  hl.dsp.exec_cmd("curl -fsS --max-time 1 --unix-socket /run/user/1000/chico-trigger.sock -X POST http://localhost/trigger"))
+hl.bind(mainMod .. " + backslash",  hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/chico-trigger.sh"))
 hl.bind(mainMod .. " + S",          hl.dsp.exec_cmd(launchPrefix .. "spotify"))
 hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(launchPrefix .. TERMINAL .. " -e btop"))
 hl.bind(mainMod .. " + Z",          hl.dsp.exec_cmd(noctCall .. "settings-toggle"))
@@ -86,6 +86,9 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd(noctCall .. "media previous"), { locke
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(noctCall .. "brightness-up"),   { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(noctCall .. "brightness-down"), { locked = true, repeating = true })
 
+-- Energia: alterna entre normal (balanced) e economia (power-saver)
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("sh -c 'if powerprofilesctl get | grep -q power-saver; then " .. noctCall .. "power-set balanced; else " .. noctCall .. "power-set power-saver; fi'"))
+
 -------------------
 ---- UTILITIES ----
 -------------------
@@ -103,7 +106,7 @@ hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wal
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(noctCall .. "panel-toggle clipboard"))
 
 -- Notifications
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center notifications"))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(noctCall .. "panel-toggle noirelab/hub:home notifications"))
 
 -------------------------------
 ---- WORKSPACES & MONITORS ----
@@ -130,6 +133,7 @@ end
 hl.bind(mainMod .. " + CONTROL + Right",       hl.dsp.focus({ workspace = "m+1" }))
 hl.bind(mainMod .. " + CONTROL + Left",        hl.dsp.focus({ workspace = "m-1" }))
 hl.bind(mainMod .. " + CONTROL + Down",        hl.dsp.focus({ workspace = "emptym" }))
+hl.bind(mainMod .. " + SHIFT + equal",         hl.dsp.focus({ workspace = "emptym" }))
 
 -- Scroll through existing workspaces & monitors
 hl.bind(mainMod .. " + mouse_down",           hl.dsp.focus({ workspace = "m+1" }))
@@ -142,3 +146,4 @@ hl.bind(mainMod .. " + M",              hl.dsp.window.move({ workspace = "specia
 hl.bind(mainMod .. " + N",              hl.dsp.workspace.toggle_special("minimized"))
 hl.bind(mainMod .. " + SHIFT + N",      hl.dsp.window.move({ workspace = "e+0" }))
 hl.bind(mainMod .. " + SHIFT + S",      hl.dsp.window.move({ workspace = "special" }))
+hl.bind(mainMod .. " + SHIFT + D",      hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/show-desktop.sh"))
