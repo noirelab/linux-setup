@@ -455,6 +455,9 @@ if [ "$DISTRO" == "arch" ]; then
         # (~/.config/noctalia/gcal.urls, one per line, created by hand)
         sudo pacman -S --needed --noconfirm python-recurring-ical-events
 
+        # nava-notifyd (notification daemon, started from autostart.lua)
+        sudo pacman -S --needed --noconfirm gtk4 gtk4-layer-shell python-gobject
+
         # Inter is the UI font for Noctalia and GTK
         sudo pacman -S --noconfirm inter-font
         gsettings set org.gnome.desktop.interface font-name 'Inter 10.5' 2>/dev/null || true
