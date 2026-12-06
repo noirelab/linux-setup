@@ -1,0 +1,13 @@
+[Unit]
+Description=Nava Notify - Notification Daemon (GTK4 + layer-shell)
+After=dbus.socket
+
+# Iniciado explicitamente pelo Hyprland (ver ~/.config/hypr/config/autostart.lua).
+# graphical-session.target nao e ativado nesta sessao, por isso sem [Install].
+
+[Service]
+Type=simple
+Environment=LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so
+ExecStart=/home/noirelab/.local/bin/nava-notifyd
+Restart=on-failure
+RestartSec=2

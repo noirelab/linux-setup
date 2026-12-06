@@ -1,0 +1,1069 @@
+#!/usr/bin/python3
+"""Nava Notify: daemon minimalista de notificacoes (GTK4 + gtk4-layer-shell).
+
+Implementa org.freedesktop.Notifications e dev.nava.Notify no barramento de sessao,
+renderizando toasts de vidro fosco no canto superior direito e gravando historico
+em ~/.local/state/nava-notify/history.json para o plugin Hub do Noctalia.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import hashlib
+import html
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+import urllib.parse
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+# Garantir que libgtk4-layer-shell seja carregada antes do Wayland client
+try:
+    ctypes.CDLL("libgtk4-layer-shell.so", mode=ctypes.RTLD_GLOBAL)
+except OSError:
+    pass
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Gtk4LayerShell", "1.0")
+
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Gtk4LayerShell, Pango
+
+
+APP_ID = "dev.nava.NotifyDaemon"
+DBUS_FDO_NAME = "org.freedesktop.Notifications"
+DBUS_FDO_PATH = "/org/freedesktop/Notifications"
+DBUS_CTL_NAME = "dev.nava.Notify"
+DBUS_CTL_PATH = "/dev/nava/Notify"
+
+CONFIG_DIR = Path.home() / ".config" / "noctalia" / "nava-notify"
+CSS_PATH = CONFIG_DIR / "style.css"
+
+STATE_DIR = Path.home() / ".local" / "state" / "nava-notify"
+HISTORY_PATH = STATE_DIR / "history.json"
+STATE_PATH = STATE_DIR / "state.json"
+ICONS_DIR = STATE_DIR / "icons"
+
+SOUND_FILE = Path("/usr/share/sounds/freedesktop/stereo/message-new-instant.oga")
+
+MAX_VISIBLE_TOASTS = 4
+MAX_HISTORY_ITEMS = 80
+DEFAULT_TIMEOUT_NORMAL_MS = 5000
+DEFAULT_TIMEOUT_LOW_MS = 3500
+MIN_TIMEOUT_MS = 1800
+MAX_TIMEOUT_MS = 30000
+SOUND_THROTTLE_S = 0.45
+
+FDO_XML = """
+<node>
+  <interface name="org.freedesktop.Notifications">
+    <method name="GetCapabilities">
+      <arg type="as" name="capabilities" direction="out"/>
+    </method>
+    <method name="Notify">
+      <arg type="s" name="app_name" direction="in"/>
+      <arg type="u" name="replaces_id" direction="in"/>
+      <arg type="s" name="app_icon" direction="in"/>
+      <arg type="s" name="summary" direction="in"/>
+      <arg type="s" name="body" direction="in"/>
+      <arg type="as" name="actions" direction="in"/>
+      <arg type="a{sv}" name="hints" direction="in"/>
+      <arg type="i" name="expire_timeout" direction="in"/>
+      <arg type="u" name="id" direction="out"/>
+    </method>
+    <method name="CloseNotification">
+      <arg type="u" name="id" direction="in"/>
+    </method>
+    <method name="GetServerInformation">
+      <arg type="s" name="name" direction="out"/>
+      <arg type="s" name="vendor" direction="out"/>
+      <arg type="s" name="version" direction="out"/>
+      <arg type="s" name="spec_version" direction="out"/>
+    </method>
+    <signal name="NotificationClosed">
+      <arg type="u" name="id"/>
+      <arg type="u" name="reason"/>
+    </signal>
+    <signal name="ActionInvoked">
+      <arg type="u" name="id"/>
+      <arg type="s" name="action_key"/>
+    </signal>
+  </interface>
+</node>
+"""
+
+CTL_XML = """
+<node>
+  <interface name="dev.nava.Notify">
+    <method name="SetDnd">
+      <arg type="b" name="enabled" direction="in"/>
+    </method>
+    <method name="ToggleDnd">
+      <arg type="b" name="enabled" direction="out"/>
+    </method>
+    <method name="GetDnd">
+      <arg type="b" name="enabled" direction="out"/>
+    </method>
+    <method name="DismissAll"/>
+    <method name="ClearHistory"/>
+    <method name="RemoveHistory">
+      <arg type="u" name="id" direction="in"/>
+    </method>
+    <method name="ReloadCss"/>
+    <method name="GetStatus">
+      <arg type="s" name="status_json" direction="out"/>
+    </method>
+  </interface>
+</node>
+"""
+
+TAG_BR_RE = re.compile(r"<\s*br\s*/?\s*>", re.IGNORECASE)
+TAG_ANY_RE = re.compile(r"<[^>]+>")
+MULTI_NL_RE = re.compile(r"\n{3,}")
+
+APP_GLYPH_MAP: list[tuple[str, str]] = [
+    ("discord", "brand-discord"),
+    ("vesktop", "brand-discord"),
+    ("spotify", "music"),
+    ("firefox", "world"),
+    ("chrome", "world"),
+    ("chromium", "world"),
+    ("code", "code"),
+    ("vscode", "code"),
+    ("kitty", "terminal-2"),
+    ("alacritty", "terminal-2"),
+    ("telegram", "send"),
+    ("whatsapp", "message-circle"),
+    ("mail", "mail"),
+    ("thunderbird", "mail"),
+    ("steam", "device-gamepad-2"),
+    ("obsidian", "notes"),
+    ("screenshot", "camera"),
+    ("satty", "camera"),
+    ("bluetooth", "bluetooth"),
+    ("network", "wifi"),
+    ("nm-applet", "wifi"),
+    ("battery", "battery"),
+    ("power", "bolt"),
+    ("calendar", "calendar"),
+    ("volume", "volume"),
+    ("audio", "volume"),
+    ("noctalia", "sparkles"),
+]
+
+
+def clean_text(raw: str) -> str:
+    if not raw:
+        return ""
+    text = TAG_BR_RE.sub("\n", raw)
+    text = TAG_ANY_RE.sub("", text)
+    text = html.unescape(text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = MULTI_NL_RE.sub("\n\n", text)
+    return text.strip()
+
+
+def atomic_write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def app_glyph_for(app_name: str, desktop_entry: str, urgency: int) -> str:
+    if urgency == 2:
+        return "alert-triangle"
+    hay = f"{app_name} {desktop_entry}".lower()
+    for needle, glyph in APP_GLYPH_MAP:
+        if needle in hay:
+            return glyph
+    return "bell"
+
+
+def normalize_uri_path(value: str) -> str | None:
+    if not value:
+        return None
+    if value.startswith("file://"):
+        parsed = urllib.parse.urlparse(value)
+        p = urllib.parse.unquote(parsed.path)
+        return p if os.path.isfile(p) else None
+    if os.path.isabs(value) and os.path.isfile(value):
+        return value
+    return None
+
+
+def save_image_data(image_data: Any) -> str | None:
+    """Converte hint Freedesktop image-data (iiibiiay) em PNG em cache."""
+    if not isinstance(image_data, (tuple, list)) or len(image_data) < 7:
+        return None
+    width, height, rowstride, has_alpha, bps, channels, raw = image_data[:7]
+    if bps != 8 or channels not in (3, 4) or width <= 0 or height <= 0:
+        return None
+    if width > 1024 or height > 1024:
+        return None
+
+    data_bytes = bytes(raw) if not isinstance(raw, (bytes, bytearray)) else bytes(raw)
+    min_len = rowstride * (height - 1) + width * channels
+    if len(data_bytes) < min_len:
+        return None
+
+    digest = hashlib.sha256(
+        f"{width}x{height}x{channels}:".encode() + data_bytes[:4096]
+    ).hexdigest()[:16]
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = ICONS_DIR / f"img_{digest}.png"
+    if out_path.is_file():
+        return str(out_path)
+
+    try:
+        gbytes = GLib.Bytes.new(data_bytes)
+        pixbuf = GdkPixbuf.Pixbuf.new_from_bytes(
+            gbytes,
+            GdkPixbuf.Colorspace.RGB,
+            bool(has_alpha),
+            8,
+            int(width),
+            int(height),
+            int(rowstride),
+        )
+        if width > 96 or height > 96:
+            scale = 96.0 / max(width, height)
+            pixbuf = pixbuf.scale_simple(
+                max(1, int(width * scale)),
+                max(1, int(height * scale)),
+                GdkPixbuf.InterpType.BILINEAR,
+            )
+        if pixbuf is not None:
+            pixbuf.savev(str(out_path), "png", [], [])
+            return str(out_path)
+    except Exception:
+        return None
+    return None
+
+
+@dataclass
+class NotifItem:
+    id: int
+    app_name: str
+    summary: str
+    body: str
+    urgency: int
+    app_icon: str
+    image_path: str | None
+    desktop_entry: str
+    actions: list[tuple[str, str]]
+    has_default_action: bool
+    progress: int | None
+    timeout_ms: int
+    created_at: float
+    glyph: str
+    widget: Gtk.Widget | None = None
+    timer_id: int | None = None
+    remaining_ms: int = 0
+    started_monotonic: float = 0.0
+    hovered: bool = False
+    closing: bool = False
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+class NavaNotifyDaemon:
+    def __init__(self, app: Gtk.Application) -> None:
+        self.app = app
+        self.connection: Gio.DBusConnection | None = None
+        self.fdo_reg_id: int = 0
+        self.ctl_reg_id: int = 0
+        self.next_id: int = 1
+        self.active: dict[int, NotifItem] = {}
+        self.active_order: list[int] = []
+        self.history: list[dict[str, Any]] = []
+        self.dnd: bool = False
+        self.last_sound_at: float = 0.0
+
+        self.css_provider = Gtk.CssProvider()
+        self.window = self._build_window()
+        self.stack_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.stack_box.add_css_class("toast-stack")
+        self.window.set_child(self.stack_box)
+
+        self._load_state()
+        self._load_history()
+        self.reload_css()
+
+    def _build_window(self) -> Gtk.Window:
+        win = Gtk.Window(application=self.app)
+        win.set_title("nava-notify")
+        win.set_decorated(False)
+        win.set_resizable(False)
+        win.set_focusable(False)
+        win.add_css_class("nava-notify-window")
+
+        Gtk4LayerShell.init_for_window(win)
+        Gtk4LayerShell.set_namespace(win, "noctalia-notification")
+        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.TOP)
+        Gtk4LayerShell.set_keyboard_mode(win, Gtk4LayerShell.KeyboardMode.NONE)
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.TOP, True)
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.RIGHT, True)
+        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.TOP, 6)
+        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.RIGHT, 0)
+
+        win.set_visible(False)
+        return win
+
+    def reload_css(self) -> None:
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        if CSS_PATH.is_file():
+            try:
+                self.css_provider.load_from_path(str(CSS_PATH))
+            except Exception as exc:
+                print(f"[nava-notifyd] css error: {exc}", file=sys.stderr, flush=True)
+        Gtk.StyleContext.add_provider_for_display(
+            display,
+            self.css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER,
+        )
+
+    def _load_state(self) -> None:
+        try:
+            if STATE_PATH.is_file():
+                data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+                self.dnd = bool(data.get("dnd", False))
+        except Exception:
+            self.dnd = False
+        self._save_state()
+
+    def _save_state(self) -> None:
+        try:
+            atomic_write_json(
+                STATE_PATH,
+                {
+                    "dnd": self.dnd,
+                    "active_count": len(self.active),
+                    "history_count": len(self.history),
+                    "updated_at": int(time.time()),
+                },
+            )
+        except Exception as exc:
+            print(f"[nava-notifyd] save state error: {exc}", file=sys.stderr, flush=True)
+
+    def _load_history(self) -> None:
+        try:
+            if HISTORY_PATH.is_file():
+                data = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+                entries = data.get("entries", [])
+                if isinstance(entries, list):
+                    self.history = entries[:MAX_HISTORY_ITEMS]
+                    max_seen = 0
+                    for entry in self.history:
+                        nid = int(entry.get("id", 0) or 0)
+                        if nid > max_seen:
+                            max_seen = nid
+                    self.next_id = max(1, max_seen + 1)
+        except Exception:
+            self.history = []
+
+    def _save_history(self) -> None:
+        try:
+            atomic_write_json(HISTORY_PATH, {"version": 1, "entries": self.history})
+            self._prune_orphan_icons()
+        except Exception as exc:
+            print(f"[nava-notifyd] save history error: {exc}", file=sys.stderr, flush=True)
+        self._save_state()
+
+    def _prune_orphan_icons(self) -> None:
+        if not ICONS_DIR.is_dir():
+            return
+        referenced = {
+            e.get("image") for e in self.history if isinstance(e.get("image"), str)
+        }
+        referenced.update(
+            item.image_path for item in self.active.values() if item.image_path
+        )
+        for p in ICONS_DIR.iterdir():
+            if p.is_file() and str(p) not in referenced:
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+
+    def _record_history(self, item: NotifItem) -> None:
+        self.history = [e for e in self.history if int(e.get("id", 0) or 0) != item.id]
+        self.history.insert(
+            0,
+            {
+                "id": item.id,
+                "app": item.app_name or "Sistema",
+                "summary": item.summary,
+                "body": item.body,
+                "urgency": item.urgency,
+                "glyph": item.glyph,
+                "image": item.image_path or "",
+                "at": int(item.created_at),
+            },
+        )
+        if len(self.history) > MAX_HISTORY_ITEMS:
+            self.history = self.history[:MAX_HISTORY_ITEMS]
+        self._save_history()
+
+    def _focused_gdk_monitor(self) -> Gdk.Monitor | None:
+        display = Gdk.Display.get_default()
+        if display is None:
+            return None
+        monitors = display.get_monitors()
+        if monitors.get_n_items() <= 1:
+            return monitors.get_item(0) if monitors.get_n_items() == 1 else None
+        try:
+            proc = subprocess.run(
+                ["hyprctl", "monitors", "-j"],
+                capture_output=True,
+                text=True,
+                timeout=0.4,
+                check=False,
+            )
+            if proc.returncode == 0:
+                mons = json.loads(proc.stdout)
+                focused = next((m.get("name") for m in mons if m.get("focused")), None)
+                if focused:
+                    for i in range(monitors.get_n_items()):
+                        mon = monitors.get_item(i)
+                        if mon and mon.get_connector() == focused:
+                            return mon
+        except Exception:
+            pass
+        return monitors.get_item(0)
+
+    def _play_sound(self, hints: dict[str, Any], urgency: int) -> None:
+        if self.dnd or urgency == 0 or hints.get("suppress-sound"):
+            return
+        now = time.monotonic()
+        if now - self.last_sound_at < SOUND_THROTTLE_S:
+            return
+        sound_file = hints.get("sound-file")
+        target = Path(sound_file) if isinstance(sound_file, str) and os.path.isfile(sound_file) else SOUND_FILE
+        if not target.is_file():
+            return
+        self.last_sound_at = now
+        try:
+            subprocess.Popen(
+                ["pw-play", "--volume=0.42", str(target)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            pass
+
+    def _resolve_icon_widget(self, item: NotifItem) -> tuple[Gtk.Widget, bool]:
+        """Retorna (widget_icone, is_recognizable_app_icon)."""
+        # 1. Imagem real (image-data ou path absoluto): full-bleed squircle 40x40
+        if item.image_path and os.path.isfile(item.image_path):
+            try:
+                texture = Gdk.Texture.new_from_filename(item.image_path)
+                wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                wrap.set_valign(Gtk.Align.CENTER)
+                wrap.set_halign(Gtk.Align.CENTER)
+                wrap.set_size_request(40, 40)
+                wrap.set_overflow(Gtk.Overflow.HIDDEN)
+                wrap.add_css_class("toast-icon-art")
+                pic = Gtk.Picture.new_for_paintable(texture)
+                pic.set_size_request(40, 40)
+                pic.set_content_fit(Gtk.ContentFit.COVER)
+                pic.set_can_shrink(True)
+                wrap.append(pic)
+                return wrap, True
+            except Exception:
+                pass
+
+        # 2. Icone do tema GTK (app_icon, desktop_entry ou nome do app): limpo sem caixa dupla
+        display = Gdk.Display.get_default()
+        if display is not None:
+            theme = Gtk.IconTheme.get_for_display(display)
+            candidates: list[str] = []
+            for cand in (item.app_icon, item.desktop_entry, item.app_name.lower()):
+                if cand and not cand.startswith("/") and not cand.startswith("file://"):
+                    candidates.append(cand)
+                    if "." in cand:
+                        candidates.append(cand.rsplit(".", 1)[-1].lower())
+            for name in candidates:
+                if theme.has_icon(name) and not name.endswith("-symbolic"):
+                    wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                    wrap.set_valign(Gtk.Align.CENTER)
+                    wrap.set_halign(Gtk.Align.START)
+                    wrap.set_hexpand(False)
+                    wrap.set_size_request(40, 40)
+                    wrap.add_css_class("toast-icon-bare")
+                    img = Gtk.Image.new_from_icon_name(name)
+                    img.set_pixel_size(38)
+                    img.set_halign(Gtk.Align.CENTER)
+                    img.set_valign(Gtk.Align.CENTER)
+                    img.set_vexpand(True)
+                    wrap.append(img)
+                    return wrap, True
+
+        # 3. Fallback lapidado estilo Apple (vidro prateado ou joia no acento para critica)
+        badge = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        badge.set_valign(Gtk.Align.CENTER)
+        badge.set_halign(Gtk.Align.START)
+        badge.set_hexpand(False)
+        badge.set_size_request(38, 38)
+        badge.add_css_class("toast-icon-badge")
+        if item.urgency == 2:
+            badge.add_css_class("critical")
+        fallback = "dialog-warning-symbolic" if item.urgency == 2 else "preferences-system-notifications-symbolic"
+        img = Gtk.Image.new_from_icon_name(fallback)
+        img.set_pixel_size(19)
+        img.set_halign(Gtk.Align.CENTER)
+        img.set_valign(Gtk.Align.CENTER)
+        img.set_vexpand(True)
+        badge.append(img)
+        return badge, False
+
+    def _build_toast_widget(self, item: NotifItem) -> Gtk.Widget:
+        overlay = Gtk.Overlay()
+        overlay.add_css_class("toast-wrap")
+        overlay.add_css_class("entering")
+
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=13)
+        card.add_css_class("toast-card")
+        if item.urgency == 0:
+            card.add_css_class("urgency-low")
+        elif item.urgency == 2:
+            card.add_css_class("urgency-critical")
+        else:
+            card.add_css_class("urgency-normal")
+
+        # Icone a esquerda
+        icon_widget, has_app_icon = self._resolve_icon_widget(item)
+        if item.actions or item.progress is not None:
+            icon_widget.set_valign(Gtk.Align.START)
+        card.append(icon_widget)
+
+        # Coluna principal em 2 niveis (titulo + meta na 1a linha, corpo abaixo)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        content.set_hexpand(True)
+        content.set_valign(Gtk.Align.CENTER)
+
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        top_row.add_css_class("toast-top-row")
+        top_row.set_valign(Gtk.Align.BASELINE)
+
+        title_text = item.summary or item.app_name or "Notificação"
+        summary_lbl = Gtk.Label(label=title_text)
+        summary_lbl.add_css_class("toast-summary")
+        summary_lbl.set_xalign(0.0)
+        summary_lbl.set_hexpand(True)
+        summary_lbl.set_wrap(True)
+        summary_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        summary_lbl.set_lines(1 if item.body else 2)
+        summary_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        summary_lbl.set_max_width_chars(32)
+        top_row.append(summary_lbl)
+
+        # Meta discreta: so "agora" quando o icone ja identifica o app, ou "App · agora" no fallback
+        if not has_app_icon and item.app_name and item.app_name.lower() != title_text.lower():
+            meta_text = f"{item.app_name} · agora"
+        else:
+            meta_text = "agora"
+        meta_lbl = Gtk.Label(label=meta_text)
+        meta_lbl.add_css_class("toast-meta")
+        meta_lbl.set_valign(Gtk.Align.CENTER)
+        top_row.append(meta_lbl)
+
+        content.append(top_row)
+
+        if item.body:
+            body_lbl = Gtk.Label(label=item.body)
+            body_lbl.add_css_class("toast-body")
+            body_lbl.set_xalign(0.0)
+            body_lbl.set_wrap(True)
+            body_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            body_lbl.set_lines(3)
+            body_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+            body_lbl.set_max_width_chars(44)
+            content.append(body_lbl)
+
+        if item.progress is not None:
+            pbar = Gtk.ProgressBar()
+            pbar.add_css_class("toast-progress")
+            pbar.set_fraction(max(0.0, min(1.0, item.progress / 100.0)))
+            content.append(pbar)
+
+        if item.actions:
+            actions_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=7)
+            actions_box.add_css_class("toast-actions")
+            for idx, (key, label) in enumerate(item.actions[:3]):
+                btn = Gtk.Button(label=label)
+                btn.add_css_class("toast-action-btn")
+                if idx == 0:
+                    btn.add_css_class("primary")
+                btn.set_focusable(False)
+                btn.connect(
+                    "clicked",
+                    lambda _b, nid=item.id, akey=key: self._invoke_action(nid, akey),
+                )
+                actions_box.append(btn)
+            content.append(actions_box)
+
+        card.append(content)
+        overlay.set_child(card)
+
+        # Botao fechar flutuante estilo macOS no canto superior esquerdo (aparece no hover)
+        close_btn = Gtk.Button()
+        close_btn.add_css_class("toast-close-float")
+        close_btn.set_halign(Gtk.Align.START)
+        close_btn.set_valign(Gtk.Align.START)
+        close_btn.set_focusable(False)
+        close_icon = Gtk.Image.new_from_icon_name("window-close-symbolic")
+        close_icon.set_pixel_size(10)
+        close_btn.set_child(close_icon)
+        close_btn.connect("clicked", lambda _b, nid=item.id: self._dismiss_toast(nid, reason=2))
+        overlay.add_overlay(close_btn)
+
+        # Hover pausa o temporizador de expiracao
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", lambda _c, _x, _y, nid=item.id: self._on_hover_enter(nid))
+        motion.connect("leave", lambda _c, nid=item.id: self._on_hover_leave(nid))
+        overlay.add_controller(motion)
+
+        # Clique esquerdo dispara acao padrao (se existir) e fecha; direito/meio so fecha
+        click = Gtk.GestureClick()
+        click.set_button(0)
+
+        def on_released(_gesture: Gtk.GestureClick, _n: int, x: float, y: float, nid: int = item.id) -> None:
+            btn = click.get_current_button()
+            picked = overlay.pick(x, y, Gtk.PickFlags.DEFAULT)
+            w = picked
+            while w is not None and w is not overlay:
+                if isinstance(w, Gtk.Button):
+                    return
+                w = w.get_parent()
+            current = self.active.get(nid)
+            if current is None:
+                return
+            if btn == 1 and current.has_default_action:
+                self._invoke_action(nid, "default")
+            else:
+                self._dismiss_toast(nid, reason=2)
+
+        click.connect("released", on_released)
+        overlay.add_controller(click)
+
+        return overlay
+
+    def _on_hover_enter(self, nid: int) -> None:
+        item = self.active.get(nid)
+        if not item or item.closing:
+            return
+        item.hovered = True
+        if item.timer_id is not None:
+            GLib.source_remove(item.timer_id)
+            item.timer_id = None
+            elapsed_ms = int((time.monotonic() - item.started_monotonic) * 1000)
+            item.remaining_ms = max(1500, item.remaining_ms - elapsed_ms)
+
+    def _on_hover_leave(self, nid: int) -> None:
+        item = self.active.get(nid)
+        if not item or item.closing:
+            return
+        item.hovered = False
+        if item.remaining_ms > 0 and item.timer_id is None:
+            self._arm_timer(item, item.remaining_ms)
+
+    def _arm_timer(self, item: NotifItem, duration_ms: int) -> None:
+        if item.timer_id is not None:
+            GLib.source_remove(item.timer_id)
+            item.timer_id = None
+        if duration_ms <= 0:
+            item.remaining_ms = 0
+            return
+        item.remaining_ms = duration_ms
+        item.started_monotonic = time.monotonic()
+
+        def on_expire(nid: int = item.id) -> bool:
+            cur = self.active.get(nid)
+            if cur:
+                cur.timer_id = None
+                self._dismiss_toast(nid, reason=1)
+            return False
+
+        item.timer_id = GLib.timeout_add(duration_ms, on_expire)
+
+    def _show_toast(self, item: NotifItem) -> None:
+        # Substituir in-place se ja existir
+        existing = self.active.get(item.id)
+        if existing is not None:
+            if existing.timer_id is not None:
+                GLib.source_remove(existing.timer_id)
+            old_widget = existing.widget
+            new_widget = self._build_toast_widget(item)
+            new_widget.remove_css_class("entering")
+            item.widget = new_widget
+            if old_widget is not None:
+                self.stack_box.insert_child_after(new_widget, old_widget)
+                self.stack_box.remove(old_widget)
+            else:
+                self.stack_box.prepend(new_widget)
+            self.active[item.id] = item
+            if item.timeout_ms > 0 and not item.hovered:
+                self._arm_timer(item, item.timeout_ms)
+            self.window.set_default_size(1, 1)
+            return
+
+        # Limitar pilha visivel removendo os mais antigos
+        while len(self.active_order) >= MAX_VISIBLE_TOASTS:
+            oldest_id = self.active_order.pop()
+            self._remove_immediately(oldest_id, reason=1)
+
+        widget = self._build_toast_widget(item)
+        item.widget = widget
+        self.active[item.id] = item
+        self.active_order.insert(0, item.id)
+        self.stack_box.prepend(widget)
+
+        if not self.window.get_visible():
+            mon = self._focused_gdk_monitor()
+            if mon is not None:
+                Gtk4LayerShell.set_monitor(self.window, mon)
+            self.window.set_default_size(1, 1)
+            self.window.present()
+        else:
+            self.window.set_default_size(1, 1)
+
+        def finish_enter(w: Gtk.Widget = widget) -> bool:
+            w.remove_css_class("entering")
+            return False
+
+        GLib.timeout_add(16, finish_enter)
+
+        if item.timeout_ms > 0:
+            self._arm_timer(item, item.timeout_ms)
+
+    def _dismiss_toast(self, nid: int, reason: int) -> None:
+        item = self.active.get(nid)
+        if item is None or item.closing:
+            return
+        item.closing = True
+        if item.timer_id is not None:
+            GLib.source_remove(item.timer_id)
+            item.timer_id = None
+        if item.widget is not None:
+            item.widget.add_css_class("leaving")
+
+        def finalize() -> bool:
+            self._remove_immediately(nid, reason=reason)
+            return False
+
+        GLib.timeout_add(150, finalize)
+
+    def _remove_immediately(self, nid: int, reason: int) -> None:
+        item = self.active.pop(nid, None)
+        if item is None:
+            return
+        if item.timer_id is not None:
+            GLib.source_remove(item.timer_id)
+            item.timer_id = None
+        if nid in self.active_order:
+            self.active_order.remove(nid)
+        if item.widget is not None and item.widget.get_parent() is self.stack_box:
+            self.stack_box.remove(item.widget)
+        self._emit_fdo_signal("NotificationClosed", "(uu)", (nid, reason))
+        if not self.active:
+            self.window.set_visible(False)
+        else:
+            self.window.set_default_size(1, 1)
+        self._save_state()
+
+    def _invoke_action(self, nid: int, action_key: str) -> None:
+        self._emit_fdo_signal("ActionInvoked", "(us)", (nid, action_key))
+        self._dismiss_toast(nid, reason=2)
+
+    def _emit_fdo_signal(self, name: str, sig: str, values: tuple[Any, ...]) -> None:
+        if self.connection is None:
+            return
+        try:
+            self.connection.emit_signal(
+                None,
+                DBUS_FDO_PATH,
+                DBUS_FDO_NAME,
+                name,
+                GLib.Variant(sig, values),
+            )
+        except Exception:
+            pass
+
+    def _handle_notify(
+        self,
+        app_name: str,
+        replaces_id: int,
+        app_icon: str,
+        summary: str,
+        body: str,
+        actions: list[str],
+        hints: dict[str, Any],
+        expire_timeout: int,
+    ) -> int:
+        if replaces_id > 0:
+            nid = replaces_id
+            if nid >= self.next_id:
+                self.next_id = nid + 1
+        else:
+            nid = self.next_id
+            self.next_id += 1
+
+        raw_urgency = hints.get("urgency", 1)
+        urgency = int(raw_urgency) if isinstance(raw_urgency, (int, float)) else 1
+        urgency = max(0, min(2, urgency))
+
+        # Resolver imagem/icone
+        image_path: str | None = None
+        for key in ("image-data", "image_data", "icon_data"):
+            if key in hints:
+                image_path = save_image_data(hints[key])
+                if image_path:
+                    break
+        if not image_path:
+            for key in ("image-path", "image_path"):
+                val = hints.get(key)
+                if isinstance(val, str):
+                    image_path = normalize_uri_path(val)
+                    if image_path:
+                        break
+        if not image_path and app_icon:
+            image_path = normalize_uri_path(app_icon)
+
+        desktop_entry = str(hints.get("desktop-entry") or "")
+
+        # Separar acao "default" das acoes visiveis em botoes
+        parsed_actions: list[tuple[str, str]] = []
+        has_default = False
+        for i in range(0, len(actions) - 1, 2):
+            key, label = actions[i], actions[i + 1]
+            if key == "default":
+                has_default = True
+            elif label:
+                parsed_actions.append((key, clean_text(label)))
+
+        raw_value = hints.get("value")
+        progress = int(raw_value) if isinstance(raw_value, (int, float)) and not isinstance(raw_value, bool) else None
+
+        # Timeout
+        if urgency == 2 and expire_timeout <= 0:
+            timeout_ms = 0
+        elif expire_timeout == 0:
+            timeout_ms = 0
+        elif expire_timeout < 0:
+            timeout_ms = DEFAULT_TIMEOUT_LOW_MS if urgency == 0 else DEFAULT_TIMEOUT_NORMAL_MS
+        else:
+            timeout_ms = max(MIN_TIMEOUT_MS, min(MAX_TIMEOUT_MS, int(expire_timeout)))
+
+        item = NotifItem(
+            id=nid,
+            app_name=clean_text(app_name) or "Sistema",
+            summary=clean_text(summary),
+            body=clean_text(body),
+            urgency=urgency,
+            app_icon=app_icon or "",
+            image_path=image_path,
+            desktop_entry=desktop_entry,
+            actions=parsed_actions,
+            has_default_action=has_default,
+            progress=progress,
+            timeout_ms=timeout_ms,
+            created_at=time.time(),
+            glyph=app_glyph_for(app_name, desktop_entry, urgency),
+        )
+
+        is_transient = bool(hints.get("transient", False))
+        if not is_transient and (item.summary or item.body):
+            self._record_history(item)
+
+        # Em DND, suprimir toasts normais/baixos; criticos ainda aparecem
+        if not self.dnd or urgency == 2:
+            self._play_sound(hints, urgency)
+            self._show_toast(item)
+
+        return nid
+
+    def _on_fdo_method(
+        self,
+        _conn: Gio.DBusConnection,
+        _sender: str,
+        _path: str,
+        _iface: str,
+        method: str,
+        params: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
+    ) -> None:
+        try:
+            if method == "GetCapabilities":
+                caps = ["actions", "body", "body-markup", "icon-static", "persistence", "sound"]
+                invocation.return_value(GLib.Variant("(as)", (caps,)))
+            elif method == "GetServerInformation":
+                invocation.return_value(
+                    GLib.Variant("(ssss)", ("nava-notifyd", "noirelab", "1.0.0", "1.2"))
+                )
+            elif method == "CloseNotification":
+                (nid,) = params.unpack()
+                self._dismiss_toast(int(nid), reason=3)
+                invocation.return_value(None)
+            elif method == "Notify":
+                app_name, replaces_id, app_icon, summary, body, actions, hints, expire_timeout = params.unpack()
+                nid = self._handle_notify(
+                    app_name,
+                    int(replaces_id),
+                    app_icon,
+                    summary,
+                    body,
+                    list(actions),
+                    dict(hints),
+                    int(expire_timeout),
+                )
+                invocation.return_value(GLib.Variant("(u)", (nid,)))
+            else:
+                invocation.return_dbus_error(
+                    "org.freedesktop.DBus.Error.UnknownMethod",
+                    f"Unknown method: {method}",
+                )
+        except Exception as exc:
+            print(f"[nava-notifyd] fdo error in {method}: {exc}", file=sys.stderr, flush=True)
+            invocation.return_dbus_error("dev.nava.Notify.Error", str(exc))
+
+    def _on_ctl_method(
+        self,
+        _conn: Gio.DBusConnection,
+        _sender: str,
+        _path: str,
+        _iface: str,
+        method: str,
+        params: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
+    ) -> None:
+        try:
+            if method == "SetDnd":
+                (enabled,) = params.unpack()
+                self.dnd = bool(enabled)
+                self._save_state()
+                invocation.return_value(None)
+            elif method == "ToggleDnd":
+                self.dnd = not self.dnd
+                self._save_state()
+                invocation.return_value(GLib.Variant("(b)", (self.dnd,)))
+            elif method == "GetDnd":
+                invocation.return_value(GLib.Variant("(b)", (self.dnd,)))
+            elif method == "DismissAll":
+                for nid in list(self.active_order):
+                    self._dismiss_toast(nid, reason=2)
+                invocation.return_value(None)
+            elif method == "ClearHistory":
+                self.history = []
+                self._save_history()
+                invocation.return_value(None)
+            elif method == "RemoveHistory":
+                (nid,) = params.unpack()
+                self.history = [e for e in self.history if int(e.get("id", 0) or 0) != int(nid)]
+                self._save_history()
+                invocation.return_value(None)
+            elif method == "ReloadCss":
+                self.reload_css()
+                invocation.return_value(None)
+            elif method == "GetStatus":
+                payload = json.dumps(
+                    {
+                        "dnd": self.dnd,
+                        "active_count": len(self.active),
+                        "history_count": len(self.history),
+                    },
+                    ensure_ascii=False,
+                )
+                invocation.return_value(GLib.Variant("(s)", (payload,)))
+            else:
+                invocation.return_dbus_error(
+                    "org.freedesktop.DBus.Error.UnknownMethod",
+                    f"Unknown method: {method}",
+                )
+        except Exception as exc:
+            print(f"[nava-notifyd] ctl error in {method}: {exc}", file=sys.stderr, flush=True)
+            invocation.return_dbus_error("dev.nava.Notify.Error", str(exc))
+
+    def register_dbus(self) -> None:
+        fdo_info = Gio.DBusNodeInfo.new_for_xml(FDO_XML)
+        ctl_info = Gio.DBusNodeInfo.new_for_xml(CTL_XML)
+
+        def on_bus_acquired(conn: Gio.DBusConnection, _name: str) -> None:
+            self.connection = conn
+            self.fdo_reg_id = conn.register_object(
+                DBUS_FDO_PATH,
+                fdo_info.interfaces[0],
+                self._on_fdo_method,
+                None,
+                None,
+            )
+            self.ctl_reg_id = conn.register_object(
+                DBUS_CTL_PATH,
+                ctl_info.interfaces[0],
+                self._on_ctl_method,
+                None,
+                None,
+            )
+            Gio.bus_own_name_on_connection(
+                conn,
+                DBUS_CTL_NAME,
+                Gio.BusNameOwnerFlags.REPLACE | Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
+                None,
+                None,
+            )
+
+        def on_name_acquired(_conn: Gio.DBusConnection, name: str) -> None:
+            print(f"[nava-notifyd] listening on {name}", flush=True)
+
+        def on_name_lost(_conn: Gio.DBusConnection | None, name: str) -> None:
+            print(f"[nava-notifyd] lost bus name {name}", file=sys.stderr, flush=True)
+
+        Gio.bus_own_name(
+            Gio.BusType.SESSION,
+            DBUS_FDO_NAME,
+            Gio.BusNameOwnerFlags.REPLACE | Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
+            on_bus_acquired,
+            on_name_acquired,
+            on_name_lost,
+        )
+
+
+def main() -> int:
+    app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+    daemon_holder: dict[str, NavaNotifyDaemon] = {}
+
+    def on_activate(gtk_app: Gtk.Application) -> None:
+        if "daemon" not in daemon_holder:
+            gtk_app.hold()
+            daemon = NavaNotifyDaemon(gtk_app)
+            daemon.register_dbus()
+            daemon_holder["daemon"] = daemon
+
+    app.connect("activate", on_activate)
+
+    try:
+        gi.require_version("GLibUnix", "2.0")
+        from gi.repository import GLibUnix
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, lambda _a=app: (app.quit(), False)[1])
+    except Exception:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, lambda _a=app: (app.quit(), False)[1])
+
+    return app.run(None)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
