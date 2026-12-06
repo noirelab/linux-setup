@@ -186,6 +186,12 @@ if confirm "Install Kitty & Nerd Fonts?"; then
         cp "$SCRIPT_DIR/configs/common/wallpapers/wallpaper.jpg" ~/Pictures/wallpaper.jpg
         echo "    - Wallpaper deployed to ~/Pictures/wallpaper.jpg"
     fi
+    # Black and white wallpaper shared by both Nava themes (azul, brasa)
+    if [ -f "$SCRIPT_DIR/configs/common/wallpapers/wallpaper-pb.jpg" ]; then
+        mkdir -p ~/Pictures
+        cp "$SCRIPT_DIR/configs/common/wallpapers/wallpaper-pb.jpg" ~/Pictures/wallpaper-pb.jpg
+        echo "    - B&W wallpaper deployed to ~/Pictures/wallpaper-pb.jpg"
+    fi
 
     # Deploy tmux
     if [ -f "$SCRIPT_DIR/configs/common/tmux/tmux.conf" ]; then

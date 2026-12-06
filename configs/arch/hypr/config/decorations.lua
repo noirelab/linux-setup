@@ -10,7 +10,7 @@ hl.config({
         col = {
             -- Nava pastels: ice to lilac on the focused window, a faint hairline elsewhere
             active_border = {
-                colors = { "rgba(a9c4efff)", "rgba(c5b3f0ff)" },
+                colors = require("config.theme").border,
                 angle = 45,
             },
             inactive_border = "rgba(ffffff2e)",

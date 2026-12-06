@@ -36,6 +36,7 @@ sync ~/.config/fish         "$CFG/common/fish"         && echo "    - Fish (conf
 [ -f ~/.bashrc ]     && cp ~/.bashrc     "$CFG/common/.bashrc"          && echo "    - .bashrc saved."
 [ -f ~/.tmux.conf ]  && mkdir -p "$CFG/common/tmux" && cp ~/.tmux.conf "$CFG/common/tmux/tmux.conf" && echo "    - Tmux saved."
 [ -f ~/Pictures/wallpaper.jpg ] && mkdir -p "$CFG/common/wallpapers" && cp ~/Pictures/wallpaper.jpg "$CFG/common/wallpapers/wallpaper.jpg" && echo "    - Wallpaper saved."
+[ -f ~/Pictures/wallpaper-pb.jpg ] && cp ~/Pictures/wallpaper-pb.jpg "$CFG/common/wallpapers/wallpaper-pb.jpg" && echo "    - Wallpaper (preto e branco) saved."
 
 # --- 2. CLAUDE CODE ---
 echo "[+] Backing up Claude Code..."
@@ -155,6 +156,7 @@ if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ]; then
         && echo "    - Hyprland (Lua config) saved."
     sync ~/.config/noctalia "$CFG/arch/noctalia" --exclude=agy-oauth.json --exclude=gcal.urls && echo "    - Noctalia (config + plugins) saved."
     sync ~/.config/rofi     "$CFG/arch/rofi"     && echo "    - Rofi saved."
+    sync ~/.config/walker   "$CFG/arch/walker"   && echo "    - Walker (theme nava) saved."
     sync ~/.config/dunst    "$CFG/arch/dunst"    && echo "    - Dunst saved."
     sync ~/.config/gtk-3.0  "$CFG/arch/gtk-3.0"  && echo "    - GTK config saved."
     sync ~/.config/uwsm     "$CFG/arch/uwsm"     && echo "    - UWSM env saved."

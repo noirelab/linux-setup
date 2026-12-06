@@ -10,7 +10,7 @@ local BOTTOM_H = 132
 local PROFILES = { "performance", "balanced", "power-saver" }
 local PROFILE_LABEL = { ["performance"] = "Desempenho", ["balanced"] = "Equilibrado", ["power-saver"] = "Economia" }
 
-local ACCENT = "#9fb6f0"
+local ACCENT = "#ff4d57"
 local ON_ACCENT = "#0b0d16"
 local ROSE = "#f29bb0"
 local SAGE = "#b5d3a8"
@@ -372,12 +372,12 @@ end
 local function tile(glyph, name, detail, on, onToggle, target)
   return surface(ui.row, { align = "center", gap = 10, padding = 10, flexGrow = 1, radius = 18 }, {
     orb(glyph, on, onToggle),
-    ui.row({ flexGrow = 1, align = "center", onClick = function() setView(target) end }, {
+    ui.row({ flexGrow = 1, align = "center", onClick = function() if target then setView(target) end end }, {
       ui.column({ gap = 1, flexGrow = 1 }, {
         ui.label({ text = name, fontSize = 13, fontWeight = "bold", maxLines = 1 }),
         muted(detail),
       }),
-      ui.glyph({ name = "chevron-right", size = 14, color = "on_surface_variant" }),
+      target and ui.glyph({ name = "chevron-right", size = 14, color = "on_surface_variant" }) or ui.row({}, {}),
     }),
   })
 end
@@ -544,8 +544,6 @@ local function homeView()
         muted(`{name}  ·  {s.host}  ·  ligado há {s.uptime}`),
       }),
       ui.row({ gap = 6, align = "center" }, {
-        orb("coffee", s.caffeine, "onCaffeine", 30),
-        orb("moon", s.nightlight, "onNight", 30),
         orb("bell", false, function() setView("notifications") end, 30),
         orb("power", false, function() setView("power") end, 30),
         orb("settings", false, "onSettings", 30),
@@ -560,6 +558,10 @@ local function homeView()
         ui.row({ gap = 10 }, {
           tile("bell-off", "Silêncio", s.dnd and "Ativado" or "Desativado", s.dnd, "onDnd", "notifications"),
           tile("gauge", "Energia", PROFILE_LABEL[s.profile] or s.profile, s.profile == "performance", "onProfile", "power"),
+        }),
+        ui.row({ gap = 10 }, {
+          tile("moon", "Luz noturna", s.nightlight and "Ligada" or "Desligada", s.nightlight, "onNight"),
+          tile("coffee", "Cafeína", s.caffeine and "Ligada" or "Desligada", s.caffeine, "onCaffeine"),
         }),
       }),
       mediaTile(),
@@ -898,7 +900,8 @@ end
 
 function onNight()
   s.nightlight = not s.nightlight
-  noctalia.runAsync({ "noctalia", "msg", s.nightlight and "nightlight-enable" or "nightlight-disable" })
+  -- ponytail: sem agendamento, so o toggle forcado funciona; estado e local (nao le o noctalia)
+  noctalia.runAsync({ "noctalia", "msg", "nightlight-force-toggle" })
   render()
 end
 

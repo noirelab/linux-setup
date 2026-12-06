@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# uso: nava-tema azul|brasa   (azul = desktop, brasa = notebook)
+set -e
+case "$1" in
+  azul)  kbg='#070707'; hub='#8fa8f5'; pal=Obsidiana; ice='#8fa8f5'; sa='#4a63d6'; sb='#3a52c4' ;;
+  brasa) kbg='#070707'; hub='#ff4d57'; pal=Brasa;     ice='#ff4d57'; sa='#e0323d'; sb='#b01f2e' ;;
+  *) echo "uso: nava-tema azul|brasa"; exit 1 ;;
+esac
+printf 'return { border = { "rgba(ffffffff)", "rgba(c8c8ccff)" } }\n' > ~/.config/hypr/config/theme.lua
+css=~/.config/walker/themes/nava/style.css
+sed -i -E "s/(define-color ice )#[0-9a-f]{6}/\1$ice/; s/(define-color sel_a )#[0-9a-f]{6}/\1$sa/; s/(define-color sel_b )#[0-9a-f]{6}/\1$sb/" "$css"
+sed -i -E "s/^(local ACCENT = \")#[0-9a-f]{6}/\1$hub/" ~/.config/noctalia/plugins/hub/panel_home.luau
+sed -i -E "s/^(background +)#[0-9a-f]{6}\$/\1$kbg/" ~/.config/kitty/kitty.conf
+noctalia msg color-scheme-set custom "$pal"
+noctalia msg templates-apply || true
+for k in "$XDG_RUNTIME_DIR"/kitty-*; do kitty @ --to "unix:$k" set-colors -a -c ~/.config/kitty/themes/noctalia.conf background=$kbg 2>/dev/null || true; done
+hyprctl reload >/dev/null
+echo "tema: $1"

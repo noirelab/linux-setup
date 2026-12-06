@@ -111,7 +111,7 @@ local function render()
     barWidget.setText(`{percent(session)} | {percent(week)}`)
   end
   local hot = (session and session >= warn) or (week and week >= warn) or (provider == "agy" and (usage.sevenDayPercent or 0) >= warn)
-  local color = hot and "error" or "secondary"
+  local color = hot and "error" or "on_surface"
   barWidget.setColor(color)
   barWidget.setGlyphColor(color)
   barWidget.setTooltip(block(provider, usage))

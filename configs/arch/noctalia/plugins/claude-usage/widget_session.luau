@@ -70,8 +70,8 @@ local function render()
 
   if not u or (not u.fiveHourPercent and u.error) then
     barWidget.setText("--")
-    barWidget.setColor("secondary")
-    barWidget.setGlyphColor("secondary")
+    barWidget.setColor("on_surface")
+    barWidget.setGlyphColor("on_surface")
     barWidget.setTooltip(`Claude · sessão (5h): {(u and u.error) or "carregando..."}`)
     return
   end
@@ -86,8 +86,8 @@ local function render()
   end
 
   local isWarn = pct and pct >= warnPercent
-  barWidget.setColor(isWarn and "error" or "secondary")
-  barWidget.setGlyphColor(isWarn and "error" or "secondary")
+  barWidget.setColor(isWarn and "error" or "on_surface")
+  barWidget.setGlyphColor(isWarn and "error" or "on_surface")
 
   local resetEpoch = isoUtcToEpoch(u.fiveHourResetsAt)
   local tooltip = `Sessão atual (5h): {pctText}, reseta em {formatRemaining(resetEpoch)}`

@@ -5,11 +5,11 @@
 local PIN_KEY = "pinned_provider"
 
 -- Same glass palette as the hub plugin, so both panels read as one shell.
-local ACCENT = "#9fb6f0"
+local ACCENT = "#e6e6ea"
 local AMBER = "#f0c98f"
 local ROSE = "#f29bb0"
 local TILE = "#ffffff10"
-local TILE_PINNED = "#9fb6f014"
+local TILE_PINNED = "#ffffff1c"
 local EDGE = "#ffffff24"
 local TRACK = "#ffffff14"
 

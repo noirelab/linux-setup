@@ -68,8 +68,8 @@ local function render()
 
   if not u or (not u.sevenDayPercent and u.error) then
     barWidget.setText("--")
-    barWidget.setColor("secondary")
-    barWidget.setGlyphColor("secondary")
+    barWidget.setColor("on_surface")
+    barWidget.setGlyphColor("on_surface")
     barWidget.setTooltip(`Claude · semana (7d): {(u and u.error) or "carregando..."}`)
     return
   end
@@ -84,8 +84,8 @@ local function render()
   end
 
   local isWarn = pct and pct >= warnPercent
-  barWidget.setColor(isWarn and "error" or "secondary")
-  barWidget.setGlyphColor(isWarn and "error" or "secondary")
+  barWidget.setColor(isWarn and "error" or "on_surface")
+  barWidget.setGlyphColor(isWarn and "error" or "on_surface")
 
   local resetEpoch = isoUtcToEpoch(u.sevenDayResetsAt)
   local tooltip = `Uso semanal (7d): {pctText}, reseta em {formatRemaining(resetEpoch)}`
