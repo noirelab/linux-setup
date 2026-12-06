@@ -221,6 +221,7 @@ display = "text_only"
 max_length = 360
 color = "#f2f2f5"
 [notification]
+enable_daemon = false
 position = "top_right"
 offset_x = 14
 offset_y = 12

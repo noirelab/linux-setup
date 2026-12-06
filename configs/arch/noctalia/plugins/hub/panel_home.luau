@@ -83,7 +83,17 @@ end
 
 local refreshMedia
 
+local function refreshNotifState()
+  local dir = noctalia.getenv("HOME") or ""
+  local raw = noctalia.readFile(dir .. "/.local/state/nava-notify/state.json")
+  local st = raw and noctalia.json.decode(raw)
+  if type(st) == "table" and type(st.dnd) == "boolean" then
+    s.dnd = st.dnd
+  end
+end
+
 local function refreshHome()
+  refreshNotifState()
   sh("nmcli radio wifi", function(out) s.wifi = trim(out) == "enabled" end)
   sh("LC_ALL=C nmcli -t -f active,ssid dev wifi list --rescan no", function(out) s.ssid = out:match("yes:([^\n]*)") or "" end)
   sh("bluetoothctl show", function(out) s.bluetooth = out:find("Powered: yes", 1, true) ~= nil end)
@@ -221,15 +231,24 @@ local function refreshBluetooth()
 end
 
 local function refreshNotifications()
+  refreshNotifState()
   local dir = noctalia.getenv("HOME") or ""
-  local raw = noctalia.readFile(dir .. "/.local/state/noctalia/notification_history.json")
+  local raw = noctalia.readFile(dir .. "/.local/state/nava-notify/history.json")
   local data = raw and noctalia.json.decode(raw)
   local list = {}
   if type(data) == "table" and type(data.entries) == "table" then
-    for i = #data.entries, 1, -1 do
-      local n = data.entries[i].notification
-      if type(n) == "table" and n.summary then
-        table.insert(list, { app = n.app_name or "", summary = n.summary or "", body = n.body or "", at = (n.received_wall_ms or 0) / 1000 })
+    for _, n in ipairs(data.entries) do
+      if type(n) == "table" and (n.summary or n.body) then
+        table.insert(list, {
+          id = n.id or 0,
+          app = n.app or "Sistema",
+          summary = n.summary or "",
+          body = n.body or "",
+          urgency = n.urgency or 1,
+          glyph = n.glyph or "bell",
+          image = n.image or "",
+          at = tonumber(n.at) or 0,
+        })
       end
       if #list >= 60 then break end
     end
@@ -716,6 +735,67 @@ local function ago(at)
   return `há {math.floor(diff / 86400)} d`
 end
 
+local function removeNotif(id)
+  local nextList = {}
+  for _, n in ipairs(s.notifs) do
+    if n.id ~= id then table.insert(nextList, n) end
+  end
+  s.notifs = nextList
+  noctalia.runAsync({ "nava-notifyctl", "remove", tostring(id) })
+  render()
+end
+
+local function notifIcon(n, isCrit)
+  if n.image ~= "" then
+    return ui.image({ path = n.image, width = 36, height = 36, radius = 10, fit = "cover" })
+  end
+  return ui.row({
+    width = 36, height = 36, radius = 10, align = "center", justify = "center",
+    fill = isCrit and ACCENT or "#ffffff14",
+  }, {
+    ui.glyph({ name = n.glyph ~= "" and n.glyph or "bell", size = 17, color = isCrit and ON_ACCENT or "on_surface" }),
+  })
+end
+
+local function glassSegmented(options, current, onPick)
+  local segs = {}
+  for _, o in ipairs(options) do
+    local on = o[1] == current
+    segs[#segs + 1] = ui.row({
+      flexGrow = 1, align = "center", justify = "center", paddingV = 6, radius = 10,
+      fill = on and "#ffffff22" or "#00000000",
+      border = on and "#ffffff24" or "#00000000",
+      borderWidth = on and 1 or 0,
+      onClick = function() onPick(o[1]) end,
+    }, {
+      ui.label({ text = o[2], fontSize = 12, fontWeight = on and "bold" or "medium", color = on and "on_surface" or "on_surface_variant" }),
+    })
+  end
+  return surface(ui.row, { gap = 3, padding = 3, radius = 13, fill = "#ffffff0a", border = "#ffffff14" }, segs)
+end
+
+local function headerPill(glyph, text, active, handler)
+  local children = {}
+  if glyph then
+    children[#children + 1] = ui.glyph({ name = glyph, size = 13, color = active and ON_ACCENT or "on_surface_variant" })
+  end
+  if text then
+    children[#children + 1] = ui.label({
+      text = text,
+      fontSize = 11,
+      fontWeight = active and "bold" or "medium",
+      color = active and ON_ACCENT or "on_surface",
+    })
+  end
+  return ui.row({
+    gap = 5, paddingH = 11, paddingV = 6, radius = 99, align = "center", justify = "center",
+    fill = active and ACCENT or TILE_RAISED,
+    border = active and ACCENT or "#ffffff18",
+    borderWidth = 1,
+    onClick = handler,
+  }, children)
+end
+
 local function notificationsView()
   local now = os.date("*t")
   local midnight = os.time({ year = now.year, month = now.month, day = now.day, hour = 0, min = 0, sec = 0 })
@@ -726,28 +806,68 @@ local function notificationsView()
     return true
   end
   local items = {}
+  local filteredCount = 0
   for _, n in ipairs(s.notifs) do
     if inTab(n.at) then
-      table.insert(items, surface(ui.column, { gap = 2, padding = 12, radius = 16 }, {
-        ui.row({ align = "center" }, {
-          ui.label({ text = n.app, fontSize = 11, color = "on_surface_variant", maxLines = 1, flexGrow = 1 }),
-          muted(ago(n.at), 10),
+      filteredCount += 1
+      local isCrit = (n.urgency or 1) == 2
+      local cardProps = {
+        gap = 12, align = "center", paddingH = 12, paddingV = 10, radius = 16,
+        fill = "#ffffff0e",
+        border = isCrit and (ACCENT .. "44") or "#ffffff18",
+      }
+      local titleText = n.summary ~= "" and n.summary or n.app
+      local metaText = (n.app ~= "" and n.app ~= titleText) and `{n.app} · {ago(n.at)}` or ago(n.at)
+      local content = {
+        ui.row({ align = "center", gap = 8 }, {
+          ui.label({ text = titleText, fontSize = 13, fontWeight = "bold", maxLines = 1, flexGrow = 1 }),
+          muted(metaText, 10),
         }),
-        ui.label({ text = n.summary, fontSize = 13, fontWeight = "bold", maxLines = 1 }),
-        n.body ~= "" and ui.label({ text = n.body, fontSize = 12, color = "on_surface_variant", maxLines = 2 }) or ui.spacer({ height = 0 }),
+      }
+      if n.body ~= "" then
+        content[#content + 1] = ui.label({ text = n.body, fontSize = 12, color = "on_surface_variant", maxLines = 2 })
+      end
+      table.insert(items, surface(ui.row, cardProps, {
+        notifIcon(n, isCrit),
+        ui.column({ gap = 2, flexGrow = 1 }, content),
+        ui.button({
+          glyph = "x",
+          variant = "ghost",
+          controlSize = "sm",
+          tooltip = "Dispensar",
+          onClick = function() removeNotif(n.id) end,
+        }),
       }))
     end
   end
-  if #items == 0 then items = { empty("Sem notificações") } end
-  local right = ui.row({ gap = 6, align = "center" }, {
-    orb("bell-off", s.dnd, "onDnd", 30),
-    orb("trash", false, "onClearNotifs", 30),
-  })
+  if #items == 0 then
+    local emptyTitle = s.dnd and "Modo silencioso ativo" or "Tudo em dia"
+    local emptySub = s.dnd and "Novas notificações ficam guardadas aqui" or "Sem notificações neste período"
+    items = {
+      surface(ui.column, { align = "center", justify = "center", padding = 28, gap = 8, radius = 18, fill = "#ffffff0a", border = "#ffffff14" }, {
+        ui.row({
+          width = 40, height = 40, radius = 20, align = "center", justify = "center",
+          fill = s.dnd and ACCENT or TILE_RAISED,
+        }, {
+          ui.glyph({ name = s.dnd and "bell-off" or "check", size = 18, color = s.dnd and ON_ACCENT or "on_surface_variant" }),
+        }),
+        ui.label({ text = emptyTitle, fontSize = 13, fontWeight = "bold" }),
+        muted(emptySub, 11),
+      }),
+    }
+  end
+  local rightChildren = {
+    headerPill("bell-off", s.dnd and "Silêncio" or nil, s.dnd, "onDnd"),
+  }
+  if #s.notifs > 0 then
+    rightChildren[#rightChildren + 1] = headerPill(nil, "Limpar", false, "onClearNotifs")
+  end
+  local right = ui.row({ gap = 6, align = "center" }, rightChildren)
   local tabs = { { "all", "Todas" }, { "today", "Hoje" }, { "yesterday", "Ontem" }, { "older", "Antigas" } }
-  return ui.column({ gap = 10, flexGrow = 1 }, {
+  return ui.column({ gap = 8, flexGrow = 1 }, {
     header("Notificações", right),
-    segmented(tabs, s.notifTab, function(id) s.notifTab = id; render() end),
-    listBox(items, `{s.notifTab}-{#items}`),
+    glassSegmented(tabs, s.notifTab, function(id) s.notifTab = id; render() end),
+    ui.scroll({ gap = 7, flexGrow = 1, key = `notif-{s.notifTab}-{filteredCount}-{s.dnd}` }, items),
   })
 end
 
@@ -884,11 +1004,9 @@ function onBtToggle(value)
   noctalia.runAsync("bluetoothctl power " .. (s.bluetooth and "on" or "off"))
 end
 
--- O estado real nao pode ser lido daqui (msg em leitura derruba o shell), entao o clique
--- manda o estado explicito em vez de toggle: sistema e tela convergem no primeiro clique
 function onDnd()
   s.dnd = not s.dnd
-  noctalia.runAsync({ "noctalia", "msg", "notification-dnd-set", s.dnd and "on" or "off" })
+  noctalia.runAsync({ "nava-notifyctl", "dnd", s.dnd and "on" or "off" })
   render()
 end
 
@@ -907,7 +1025,7 @@ end
 
 function onClearNotifs()
   s.notifs = {}
-  noctalia.runAsync("noctalia msg notification-clear-history")
+  noctalia.runAsync({ "nava-notifyctl", "clear-history" })
   render()
 end
 
