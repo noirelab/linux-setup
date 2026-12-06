@@ -393,9 +393,11 @@ if confirm "Install Dev Tools (Docker, Nvidia Toolkit, Miniconda)?"; then
     # Docker
     if [ "$DISTRO" == "arch" ]; then
         sudo pacman -S --noconfirm docker docker-compose nvidia-container-toolkit
-        sudo systemctl enable --now docker.service
+        # Socket activation: dockerd (and containerd) start on the first `docker` command, not at boot.
+        sudo systemctl disable docker.service 2>/dev/null || true
+        sudo systemctl enable docker.socket
         sudo nvidia-ctk runtime configure --runtime=docker
-        sudo systemctl restart docker
+        sudo systemctl try-restart docker.service
         sudo usermod -aG docker $USER
     else
         # Simple Ubuntu Docker install
@@ -409,11 +411,14 @@ if confirm "Install Dev Tools (Docker, Nvidia Toolkit, Miniconda)?"; then
         bash ~/miniconda3_install.sh -b -u -p ~/miniconda3
         rm ~/miniconda3_install.sh
         ~/miniconda3/bin/conda init bash
-        # Also init fish if it's installed
-        if command -v fish &> /dev/null; then
-            ~/miniconda3/bin/conda init fish
-        fi
+        # No `conda init fish`: configs/common/fish/config.fish loads conda lazily
+        # (the hook cost ~1.4 s on every new terminal).
     fi
+fi
+
+# --- 4b. BOOT (Arch) ---
+if [ "$DISTRO" == "arch" ] && confirm "Skip waiting for network at boot (NetworkManager-wait-online, ~6 s)?"; then
+    sudo systemctl disable NetworkManager-wait-online.service
 fi
 
 # --- 5. CONFIGURATION & SHORTCUTS (The Split Logic) ---

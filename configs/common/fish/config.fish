@@ -8,18 +8,13 @@ end
 # opencode
 fish_add_path /home/noirelab/.opencode/bin
 
-# >>> conda initialize >>>
-# !! Contents within this block are managed by 'conda init' !!
-if test -f /home/noirelab/miniconda3/bin/conda
-    eval /home/noirelab/miniconda3/bin/conda "shell.fish" "hook" $argv | source
-else
-    if test -f "/home/noirelab/miniconda3/etc/fish/conf.d/conda.fish"
-        . "/home/noirelab/miniconda3/etc/fish/conf.d/conda.fish"
-    else
-        set -x PATH "/home/noirelab/miniconda3/bin" $PATH
-    end
+# conda sob demanda: o hook custava ~1,4 s em cada terminal aberto.
+# Inicializa na primeira chamada de `conda`; base não é ativado sozinho.
+function conda
+    functions -e conda
+    /home/noirelab/miniconda3/bin/conda shell.fish hook | source
+    conda $argv
 end
-# <<< conda initialize <<<
 
 
 # zoxide: cd com memoria (comando `z`, e `zi` para escolher via fzf)

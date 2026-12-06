@@ -51,7 +51,7 @@ The installer walks you through each section with y/n prompts.
 | Component | Details |
 |---|---|
 | **Kitty** | GPU-accelerated terminal, Nerd Font, Noctalia theme (`themes/noctalia.conf`) |
-| **Fish** | Modern shell with eza/bat/rg aliases, conda integration, auto-ls |
+| **Fish** | Modern shell with eza/bat/rg aliases, conda loaded on first `conda` call (not at startup), auto-ls |
 | **Bash** | 680+ line custom `.bashrc` — zoxide, eza, bat, rg, fzf, trash-cli, 80+ aliases, archive helpers, Docker clean, auto-startx |
 | **Prompt** | `fish-pure-prompt` (Starship removed) |
 | **Tmux** | Prefix `Ctrl-b`, `\|`/`-` splits, vi copy mode, mouse, 10k history |
@@ -102,8 +102,8 @@ The installer walks you through each section with y/n prompts.
 
 | Tool | Details |
 |---|---|
-| **Docker** | Docker CE + NVIDIA Container Toolkit (GPU passthrough configured) |
-| **Miniconda3** | Installed to `~/miniconda3`, init for both bash and fish |
+| **Docker** | Docker CE + NVIDIA Container Toolkit (GPU passthrough configured), started by `docker.socket` on first use |
+| **Miniconda3** | Installed to `~/miniconda3`, init for bash; fish loads it lazily |
 
 ### Gaming
 
@@ -261,6 +261,7 @@ Interactive installer. Detects your OS and offers each section:
 6. claude-preview (clone/update, its dependencies, hook and kitty socket)
    claude-hop (clone/update, fzf, Stop hook and kitty shortcut)
 7. Dev tools (Docker + NVIDIA toolkit, Miniconda3)
+   Boot: optionally disable `NetworkManager-wait-online` (Arch)
 8. Desktop config (Hyprland+Noctalia+Rofi+Dunst or GNOME/Cinnamon shortcuts)
 9. systemd user units (Arch only)
 10. Hyprlock + Hypridle (Arch only)
@@ -339,6 +340,7 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **chico** — `Super+\` POSTs to `/run/user/1000/chico-trigger.sock`; `chico.service` is started from the Hyprland autostart chain (needs `WAYLAND_DISPLAY` in the systemd user env first).
 - **Redragon headset audio**: its USB DAC (C-Media, 16-bit) muted below ~25% with the hardware mixer, so WirePlumber does the volume in software with dither (`configs/common/wireplumber/`). `redragon-hw-volume.service` then pins the hardware at -15 dB for the headphones (at 0 dB some sounds hissed) and the mic at +23 dB with auto gain off (auto gain clipped the voice). It runs after WirePlumber starts and again whenever the headset is plugged in. Mic noise reduction is EasyEffects with the `voz-limpa` preset (RNNoise only; `voz` adds a compressor), started from the Hyprland autostart chain; output is not processed.
 - **AUR helper** — `setup.sh` prefers `paru`, falls back to `yay`, or installs `yay` from source if neither exists.
-- **Conda** — installed to `~/miniconda3`, initializes in both bash and fish.
+- **Conda**: installed to `~/miniconda3`, `conda init` only for bash. In fish, `conda` is a function that sources the hook on first call: the eager hook plus `conda activate base` took ~1.4 s of a 1.5 s fish startup. `base` is no longer active by default, so `python` is the system one until `conda activate`. Don't rerun `conda init fish`: it puts the slow block back.
+- **Boot**: `NetworkManager-wait-online` held `docker.service` and `graphical.target` for ~6 s; Docker now uses `docker.socket` and the wait-online unit is disabled. Check with `systemd-analyze critical-chain`.
 - **Docker** — You'll need to log out/in after first install for `docker` group membership.
 - **Default browser** — Zen/Brave re-register themselves as the MIME default on install/update, and `~/.config/uwsm/env` is ignored because the session starts via `start-hyprland`, not UWSM. Fix + verification: `docs/firefox-default-browser.md`.
