@@ -421,6 +421,13 @@ if [ "$DISTRO" == "arch" ] && confirm "Skip waiting for network at boot (Network
     sudo systemctl disable NetworkManager-wait-online.service
 fi
 
+# --- 4c. PACMAN CACHE (Arch) ---
+# Weekly paccache run, keeps the last 3 versions of each package (cache had grown to 19 GB).
+if [ "$DISTRO" == "arch" ]; then
+    sudo pacman -S --needed --noconfirm pacman-contrib
+    sudo systemctl enable --now paccache.timer
+fi
+
 # --- 5. CONFIGURATION & SHORTCUTS (The Split Logic) ---
 echo -e "${BLUE}=== Configuring Desktop Environment ===${NC}"
 

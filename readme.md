@@ -262,6 +262,7 @@ Interactive installer. Detects your OS and offers each section:
    claude-hop (clone/update, fzf, Stop hook and kitty shortcut)
 7. Dev tools (Docker + NVIDIA toolkit, Miniconda3)
    Boot: optionally disable `NetworkManager-wait-online` (Arch)
+   Pacman cache: weekly `paccache.timer` (Arch)
 8. Desktop config (Hyprland+Noctalia+Rofi+Dunst or GNOME/Cinnamon shortcuts)
 9. systemd user units (Arch only)
 10. Hyprlock + Hypridle (Arch only)
@@ -342,5 +343,6 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **AUR helper** — `setup.sh` prefers `paru`, falls back to `yay`, or installs `yay` from source if neither exists.
 - **Conda**: installed to `~/miniconda3`, `conda init` only for bash. In fish, `conda` is a function that sources the hook on first call: the eager hook plus `conda activate base` took ~1.4 s of a 1.5 s fish startup. `base` is no longer active by default, so `python` is the system one until `conda activate`. Don't rerun `conda init fish`: it puts the slow block back.
 - **Boot**: `NetworkManager-wait-online` held `docker.service` and `graphical.target` for ~6 s; Docker now uses `docker.socket` and the wait-online unit is disabled. Check with `systemd-analyze critical-chain`.
+- **Pacman cache**: `paccache.timer` (from `pacman-contrib`) runs weekly and keeps the last 3 versions of each package. Free more by hand with `sudo paccache -ruk0` (uninstalled packages) and `sudo paccache -rk1`.
 - **Docker** — You'll need to log out/in after first install for `docker` group membership.
 - **Default browser** — Zen/Brave re-register themselves as the MIME default on install/update, and `~/.config/uwsm/env` is ignored because the session starts via `start-hyprland`, not UWSM. Fix + verification: `docs/firefox-default-browser.md`.
