@@ -116,7 +116,7 @@ hl.window_rule({
     no_focus = true,
 })
 
--- Noctalia surfaces: blur behind translucent toasts, panels and OSD
+-- Noctalia surfaces (inclui nava-notifyd via namespace noctalia-notification): blur behind translucent toasts, panels and OSD
 hl.layer_rule({
     name  = "noctalia",
     match = {
