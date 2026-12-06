@@ -161,6 +161,77 @@ APP_GLYPH_MAP: list[tuple[str, str]] = [
 ]
 
 
+def truncate_body(text: str, max_chars: int = 160, max_lines: int = 3) -> str:
+    if not text:
+        return ""
+    lines = text.split("\n")
+    clipped = False
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        clipped = True
+    joined = "\n".join(lines).strip()
+    if len(joined) > max_chars:
+        joined = joined[: max_chars - 1].rstrip(" ,;:-")
+        clipped = True
+    return f"{joined}…" if clipped and not joined.endswith("…") else joined
+
+
+BRAND_OVERRIDES: list[tuple[re.Pattern[str], str, str, list[Path]]] = [
+    (
+        re.compile(r"\bclaude\b", re.IGNORECASE),
+        "Claude",
+        "brand_claude.png",
+        [
+            Path("/usr/share/icons/hicolor/128x128/apps/claude-desktop.png"),
+            Path("/usr/share/pixmaps/claude-desktop.png"),
+            Path.home() / ".config/noctalia/plugins/claude-usage/claude-logo.svg",
+        ],
+    ),
+    (
+        re.compile(r"\b(antigravity|agy)\b", re.IGNORECASE),
+        "Antigravity",
+        "brand_antigravity.png",
+        [
+            Path.home() / ".local/share/icons/WhiteSur/apps/scalable/antigravity.svg",
+        ],
+    ),
+]
+
+TERMINAL_RELAY_APPS = {"", "kitty", "alacritty", "ghostty", "wezterm", "tmux", "notify-send", "sistema"}
+
+
+def ensure_brand_png(cache_name: str, sources: list[Path]) -> str | None:
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    out = ICONS_DIR / cache_name
+    if out.is_file():
+        return str(out)
+    for src in sources:
+        if not src.is_file():
+            continue
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(src), 96, 96, True)
+            if pb is not None:
+                pb.savev(str(out), "png", [], [])
+                return str(out)
+        except Exception:
+            continue
+    return None
+
+
+def detect_brand_override(app_name: str, desktop_entry: str, summary: str, body: str) -> tuple[str, str] | None:
+    app_low = (app_name or "").strip().lower()
+    # Verificar nome/desktop sempre; verificar titulo/corpo quando vier de terminal ou generico
+    direct_hay = f"{app_name} {desktop_entry}"
+    full_hay = f"{app_name} {desktop_entry} {summary} {body}"
+    hay = full_hay if app_low in TERMINAL_RELAY_APPS else direct_hay
+    for pattern, label, cache_name, sources in BRAND_OVERRIDES:
+        if pattern.search(hay) or pattern.search(direct_hay):
+            icon_png = ensure_brand_png(cache_name, sources)
+            if icon_png:
+                return label, icon_png
+    return None
+
+
 def clean_text(raw: str) -> str:
     if not raw:
         return ""
@@ -391,7 +462,7 @@ class NavaNotifyDaemon:
             item.image_path for item in self.active.values() if item.image_path
         )
         for p in ICONS_DIR.iterdir():
-            if p.is_file() and str(p) not in referenced:
+            if p.is_file() and p.name.startswith("img_") and str(p) not in referenced:
                 try:
                     p.unlink()
                 except OSError:
@@ -466,19 +537,24 @@ class NavaNotifyDaemon:
 
     def _resolve_icon_widget(self, item: NotifItem) -> tuple[Gtk.Widget, bool]:
         """Retorna (widget_icone, is_recognizable_app_icon)."""
-        # 1. Imagem real (image-data ou path absoluto): full-bleed squircle 40x40
+        # 1. Imagem real (image-data, brand icon ou path absoluto): full-bleed squircle 40x40
         if item.image_path and os.path.isfile(item.image_path):
             try:
                 texture = Gdk.Texture.new_from_filename(item.image_path)
+                is_brand = os.path.basename(item.image_path).startswith("brand_")
                 wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
                 wrap.set_valign(Gtk.Align.CENTER)
-                wrap.set_halign(Gtk.Align.CENTER)
+                wrap.set_halign(Gtk.Align.START)
+                wrap.set_hexpand(False)
                 wrap.set_size_request(40, 40)
-                wrap.set_overflow(Gtk.Overflow.HIDDEN)
-                wrap.add_css_class("toast-icon-art")
+                if not is_brand:
+                    wrap.set_overflow(Gtk.Overflow.HIDDEN)
+                    wrap.add_css_class("toast-icon-art")
+                else:
+                    wrap.add_css_class("toast-icon-bare")
                 pic = Gtk.Picture.new_for_paintable(texture)
                 pic.set_size_request(40, 40)
-                pic.set_content_fit(Gtk.ContentFit.COVER)
+                pic.set_content_fit(Gtk.ContentFit.CONTAIN if is_brand else Gtk.ContentFit.COVER)
                 pic.set_can_shrink(True)
                 wrap.append(pic)
                 return wrap, True
@@ -535,6 +611,7 @@ class NavaNotifyDaemon:
         overlay.add_css_class("entering")
 
         card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=13)
+        card.set_size_request(356, -1)
         card.add_css_class("toast-card")
         if item.urgency == 0:
             card.add_css_class("urgency-low")
@@ -550,24 +627,31 @@ class NavaNotifyDaemon:
         card.append(icon_widget)
 
         # Coluna principal em 2 niveis (titulo + meta na 1a linha, corpo abaixo)
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         content.set_hexpand(True)
+        content.set_halign(Gtk.Align.FILL)
         content.set_valign(Gtk.Align.CENTER)
 
-        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         top_row.add_css_class("toast-top-row")
-        top_row.set_valign(Gtk.Align.BASELINE)
+        top_row.set_hexpand(True)
+        top_row.set_halign(Gtk.Align.FILL)
+        top_row.set_valign(Gtk.Align.CENTER)
 
         title_text = item.summary or item.app_name or "Notificação"
         summary_lbl = Gtk.Label(label=title_text)
         summary_lbl.add_css_class("toast-summary")
         summary_lbl.set_xalign(0.0)
+        summary_lbl.set_halign(Gtk.Align.FILL)
         summary_lbl.set_hexpand(True)
-        summary_lbl.set_wrap(True)
-        summary_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        summary_lbl.set_lines(1 if item.body else 2)
-        summary_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-        summary_lbl.set_max_width_chars(32)
+        summary_lbl.set_justify(Gtk.Justification.LEFT)
+        if item.body:
+            summary_lbl.set_single_line_mode(True)
+            summary_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        else:
+            summary_lbl.set_wrap(True)
+            summary_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            summary_lbl.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
         top_row.append(summary_lbl)
 
         # Meta discreta: so "agora" quando o icone ja identifica o app, ou "App · agora" no fallback
@@ -577,20 +661,22 @@ class NavaNotifyDaemon:
             meta_text = "agora"
         meta_lbl = Gtk.Label(label=meta_text)
         meta_lbl.add_css_class("toast-meta")
+        meta_lbl.set_halign(Gtk.Align.END)
         meta_lbl.set_valign(Gtk.Align.CENTER)
         top_row.append(meta_lbl)
 
         content.append(top_row)
 
         if item.body:
-            body_lbl = Gtk.Label(label=item.body)
+            body_lbl = Gtk.Label(label=truncate_body(item.body))
             body_lbl.add_css_class("toast-body")
             body_lbl.set_xalign(0.0)
+            body_lbl.set_halign(Gtk.Align.FILL)
+            body_lbl.set_hexpand(True)
+            body_lbl.set_justify(Gtk.Justification.LEFT)
             body_lbl.set_wrap(True)
             body_lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            body_lbl.set_lines(3)
-            body_lbl.set_ellipsize(Pango.EllipsizeMode.END)
-            body_lbl.set_max_width_chars(44)
+            body_lbl.set_natural_wrap_mode(Gtk.NaturalWrapMode.NONE)
             content.append(body_lbl)
 
         if item.progress is not None:
@@ -867,11 +953,24 @@ class NavaNotifyDaemon:
         else:
             timeout_ms = max(MIN_TIMEOUT_MS, min(MAX_TIMEOUT_MS, int(expire_timeout)))
 
+        clean_app = clean_text(app_name)
+        clean_summary = clean_text(summary)
+        clean_body = clean_text(body)
+
+        # Detectar Claude e Antigravity (mesmo quando retransmitidos pelo Kitty)
+        brand = detect_brand_override(clean_app, desktop_entry, clean_summary, clean_body)
+        if brand is not None:
+            brand_label, brand_icon = brand
+            if clean_app.lower() in TERMINAL_RELAY_APPS or not image_path:
+                image_path = brand_icon
+            if clean_app.lower() in TERMINAL_RELAY_APPS:
+                clean_app = brand_label
+
         item = NotifItem(
             id=nid,
-            app_name=clean_text(app_name) or "Sistema",
-            summary=clean_text(summary),
-            body=clean_text(body),
+            app_name=clean_app or "Sistema",
+            summary=clean_summary,
+            body=clean_body,
             urgency=urgency,
             app_icon=app_icon or "",
             image_path=image_path,
@@ -881,7 +980,7 @@ class NavaNotifyDaemon:
             progress=progress,
             timeout_ms=timeout_ms,
             created_at=time.time(),
-            glyph=app_glyph_for(app_name, desktop_entry, urgency),
+            glyph=app_glyph_for(clean_app or app_name, desktop_entry, urgency),
         )
 
         is_transient = bool(hints.get("transient", False))

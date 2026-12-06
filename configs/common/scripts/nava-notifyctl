@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""CLI de controle para o daemon nava-notifyd (dev.nava.Notify)."""
+
+from __future__ import annotations
+
+import sys
+import gi
+
+from gi.repository import Gio, GLib
+
+BUS_NAME = "dev.nava.Notify"
+OBJ_PATH = "/dev/nava/Notify"
+IFACE = "dev.nava.Notify"
+
+
+def call(method: str, params: GLib.Variant | None = None) -> GLib.Variant:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    return bus.call_sync(
+        BUS_NAME,
+        OBJ_PATH,
+        IFACE,
+        method,
+        params,
+        None,
+        Gio.DBusCallFlags.NONE,
+        2000,
+        None,
+    )
+
+
+def usage() -> int:
+    print(
+        "uso: nava-notifyctl <dnd on|off|toggle|status | clear-active | clear-history | remove <id> | reload | status>",
+        file=sys.stderr,
+    )
+    return 2
+
+
+def main(argv: list[str]) -> int:
+    if not argv:
+        return usage()
+    cmd = argv[0]
+    try:
+        if cmd == "dnd":
+            if len(argv) < 2:
+                return usage()
+            sub = argv[1]
+            if sub in ("on", "true", "1"):
+                call("SetDnd", GLib.Variant("(b)", (True,)))
+            elif sub in ("off", "false", "0"):
+                call("SetDnd", GLib.Variant("(b)", (False,)))
+            elif sub == "toggle":
+                (val,) = call("ToggleDnd").unpack()
+                print("on" if val else "off")
+            elif sub == "status":
+                (val,) = call("GetDnd").unpack()
+                print("on" if val else "off")
+            else:
+                return usage()
+        elif cmd == "clear-active":
+            call("DismissAll")
+        elif cmd == "clear-history":
+            call("ClearHistory")
+        elif cmd == "remove":
+            if len(argv) < 2:
+                return usage()
+            call("RemoveHistory", GLib.Variant("(u)", (int(argv[1]),)))
+        elif cmd == "reload":
+            call("ReloadCss")
+        elif cmd == "status":
+            (raw,) = call("GetStatus").unpack()
+            print(raw)
+        else:
+            return usage()
+    except Exception as exc:
+        print(f"nava-notifyctl: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

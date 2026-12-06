@@ -9,6 +9,9 @@ esac
 printf 'return { border = { "rgba(ffffffff)", "rgba(c8c8ccff)" } }\n' > ~/.config/hypr/config/theme.lua
 css=~/.config/walker/themes/nava/style.css
 sed -i -E "s/(define-color ice )#[0-9a-f]{6}/\1$ice/; s/(define-color sel_a )#[0-9a-f]{6}/\1$sa/; s/(define-color sel_b )#[0-9a-f]{6}/\1$sb/" "$css"
+ncss=~/.config/noctalia/nava-notify/style.css
+[ -f "$ncss" ] && sed -i -E "s/(define-color accent )#[0-9a-f]{6}/\1$hub/" "$ncss"
+nava-notifyctl reload 2>/dev/null || true
 sed -i -E "s/^(local ACCENT = \")#[0-9a-f]{6}/\1$hub/" ~/.config/noctalia/plugins/hub/panel_home.luau
 sed -i -E "s/^(background +)#[0-9a-f]{6}\$/\1$kbg/" ~/.config/kitty/kitty.conf
 noctalia msg color-scheme-set custom "$pal"
