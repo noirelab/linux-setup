@@ -79,6 +79,7 @@ The installer walks you through each section with y/n prompts.
 | **Hyprlock** | Lock screen with clock, blurred wallpaper, password input — NVIDIA-safe |
 | **Hypridle** | Dim (2.5min) → Lock (5min) → DPMS off (5.5min) |
 | **Media** | PipeWire audio, grim+slurp screenshots, brightnessctl, playerctl |
+| **Computer use** | `cu` in `~/.local/bin` lets coding agents see and drive the desktop (screenshot, click, type, keys, workspaces) with grim, ydotool and hyprctl, since Claude Code's native computer use is macOS only. See [docs/computer-use.md](docs/computer-use.md) |
 
 ### Desktop Environment (Mint/GNOME)
 

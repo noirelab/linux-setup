@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Computer use para Hyprland: coordenadas são pixels do screenshot do monitor focado.
+#   cu shot [arquivo]        screenshot do monitor focado (padrão /tmp/cu.png)
+#   cu move X Y              move o cursor
+#   cu click X Y [left|right|middle|double]
+#   cu type "texto"          cola via clipboard (funciona com acento e ABNT2)
+#   cu key ctrl+l            atalho (mods: ctrl shift alt super)
+#   cu scroll N              rola N passos (negativo = para cima)
+#   cu ws                    lista janelas por workspace (* = ativa)
+#   cu ws N                  vai para o workspace N (aceita r+1, m-1, special:x)
+#   cu focus ALVO            foca janela por endereço, classe ou trecho do título (troca de workspace sozinho)
+#   cu sendto N              manda a janela ativa para o workspace N
+set -euo pipefail
+
+mon() { hyprctl monitors -j | python -c '
+import json,sys
+m=next(m for m in json.load(sys.stdin) if m["focused"])
+print(m["name"],m["x"],m["y"],m["scale"])'; }
+
+to_global() { # pixel do screenshot -> coordenada lógica global
+  read -r _ mx my sc < <(mon)
+  python -c "print(round($mx+$1/$sc), round($my+$2/$sc))"
+}
+
+move() { read -r gx gy < <(to_global "$1" "$2"); hyprctl dispatch "hl.dsp.cursor.move({x=$gx,y=$gy})" >/dev/null; }
+
+declare -A K=([ctrl]=29 [shift]=42 [alt]=56 [super]=125 [enter]=28 [esc]=1 [tab]=15
+  [backspace]=14 [delete]=111 [space]=57 [up]=103 [down]=108 [left]=105 [right]=106
+  [home]=102 [end]=107 [pageup]=104 [pagedown]=109 [f5]=63 [f11]=87)
+# letras e dígitos no layout físico (keycodes evdev)
+i=0; for c in q w e r t y u i o p; do K[$c]=$((16+i)); i=$((i+1)); done
+i=0; for c in a s d f g h j k l; do K[$c]=$((30+i)); i=$((i+1)); done
+i=0; for c in z x c v b n m; do K[$c]=$((44+i)); i=$((i+1)); done
+i=0; for c in 1 2 3 4 5 6 7 8 9 0; do K[$c]=$((2+i)); i=$((i+1)); done
+
+key() {
+  IFS=+ read -ra parts <<<"${1,,}"; down=(); up=()
+  for p in "${parts[@]}"; do
+    code=${K[$p]:-}; [[ -n $code ]] || { echo "tecla desconhecida: $p" >&2; exit 2; }
+    down+=("$code:1"); up=("$code:0" "${up[@]}")
+  done
+  ydotool key "${down[@]}" "${up[@]}"
+}
+
+case "${1:-}" in
+  shot)   read -r name _ < <(mon); grim -o "$name" "${2:-/tmp/cu.png}"; echo "${2:-/tmp/cu.png}" ;;
+  move)   move "$2" "$3" ;;
+  click)  move "$2" "$3"; sleep 0.05
+          case "${4:-left}" in
+            left) ydotool click 0xC0 >/dev/null ;; right) ydotool click 0xC1 >/dev/null ;;
+            middle) ydotool click 0xC2 >/dev/null ;; double) ydotool click -r 2 0xC0 >/dev/null ;;
+          esac ;;
+  type)   printf %s "$2" | wl-copy; sleep 0.1
+          cls=$(hyprctl activewindow -j | python -c 'import json,sys;print(json.load(sys.stdin).get("class",""))')
+          case "$cls" in kitty|foot|Alacritty|org.wezfurlong.wezterm|com.mitchellh.ghostty) key ctrl+shift+v ;; *) key ctrl+v ;; esac ;;
+  key)    key "$2" ;;
+  scroll) ydotool mousemove -w -x 0 -y "$2" ;;
+  ws)     if [[ -z "${2:-}" ]]; then  # lista workspaces e janelas; * = ativo
+            hyprctl clients -j | python -c '
+import json,sys,subprocess
+act=json.loads(subprocess.check_output(["hyprctl","activewindow","-j"]) or b"{}").get("address")
+cs=sorted(json.load(sys.stdin),key=lambda c:(c["workspace"].get("id",999),c["workspace"]["name"]))
+for c in cs:
+  print("*" if c["address"]==act else " ",c["workspace"]["name"].ljust(18),c["address"],c["class"].ljust(16),c["title"][:60])'
+          else hyprctl dispatch "hl.dsp.focus({workspace='$2'})" >/dev/null; fi ;;
+  focus)  # endereço 0x..., ou trecho do título/classe (primeira janela que bater)
+          addr=$(hyprctl clients -j | python -c '
+import json,sys
+q=sys.argv[1].lower()
+for c in json.load(sys.stdin):
+  if c["address"]==q or q in c["title"].lower() or q==c["class"].lower(): print(c["address"]); break' "$2")
+          [[ -n $addr ]] || { echo "nenhuma janela bate com: $2" >&2; exit 2; }
+          hyprctl dispatch "hl.dsp.focus({window='address:$addr'})" >/dev/null ;;
+  sendto) hyprctl dispatch "hl.dsp.window.move({workspace='$2'})" >/dev/null ;;
+  *)      sed -n '2,13p' "$0"; exit 1 ;;
+esac

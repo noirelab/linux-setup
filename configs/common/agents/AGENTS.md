@@ -20,6 +20,9 @@ conflitar, prevalece, exceto nas seções de chaves e de git.
 - Máquina: CachyOS (Arch). Shell de login é fish; comandos para eu rodar
   precisam funcionar em fish.
 - Arquivos para eu abrir (PDF, pptx, imagens) vão em `~/Downloads/` ou no cwd.
+- Controle do desktop (computer use): o nativo só roda no macOS; aqui usar o
+  script `cu` (`cu` sem argumentos mostra a ajuda). Detalhes em
+  `~/linux-setup/docs/computer-use.md`.
 - Lembre-se que eu não consigo rodar os comandos com ! sudo [...] dentro do terminal do agente, então nem tente. (sudo não dá pra por a senha dentro do claude code, por exemplo)
 
 ## Chaves e segredos

@@ -508,7 +508,9 @@ if [ "$DISTRO" == "arch" ]; then
             mkdir -p ~/.config/systemd/user
             cp "$SCRIPT_DIR/configs/common/systemd/"*.service ~/.config/systemd/user/ 2>/dev/null
             systemctl --user daemon-reload
-            echo "    - systemd user units deployed. Enable with: systemctl --user enable --now <unit>"
+            # ydotool: mouse e teclado do `cu` (computer use para agentes, docs/computer-use.md)
+            systemctl --user enable --now ydotool.service 2>/dev/null
+            echo "    - systemd user units deployed (ydotool enabled). Enable others with: systemctl --user enable --now <unit>"
         fi
     fi
 
