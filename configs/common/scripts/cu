@@ -1,76 +1,214 @@
-#!/usr/bin/env bash
-# Computer use para Hyprland: coordenadas são pixels do screenshot do monitor focado.
-#   cu shot [arquivo]        screenshot do monitor focado (padrão /tmp/cu.png)
-#   cu move X Y              move o cursor
-#   cu click X Y [left|right|middle|double]
-#   cu type "texto"          cola via clipboard (funciona com acento e ABNT2)
-#   cu key ctrl+l            atalho (mods: ctrl shift alt super)
-#   cu scroll N              rola N passos (negativo = para cima)
-#   cu ws                    lista janelas por workspace (* = ativa)
-#   cu ws N                  vai para o workspace N (aceita r+1, m-1, special:x)
-#   cu focus ALVO            foca janela por endereço, classe ou trecho do título (troca de workspace sozinho)
-#   cu sendto N              manda a janela ativa para o workspace N
-set -euo pipefail
+#!/usr/bin/env python3
+"""Computer use para Hyprland (grim + ydotool + tesseract).
 
-mon() { hyprctl monitors -j | python -c '
-import json,sys
-m=next(m for m in json.load(sys.stdin) if m["focused"])
-print(m["name"],m["x"],m["y"],m["scale"])'; }
+X Y são sempre pixels da ÚLTIMA imagem capturada (shot ou find).
 
-to_global() { # pixel do screenshot -> coordenada lógica global
-  read -r _ mx my sc < <(mon)
-  python -c "print(round($mx+$1/$sc), round($my+$2/$sc))"
-}
+  cu shot [--full] [--half] [arquivo]  janela ativa em JPEG (padrão /tmp/cu.jpg);
+                                       --full = monitor inteiro, --half = meia resolução
+  cu find "texto"                      OCR da janela ativa; imprime "X Y texto" de cada ocorrência
+  cu click X Y [right|middle|double]   clica nos pixels da última imagem
+  cu click "texto" [botão]             acha o texto por OCR e clica na 1a ocorrência
+  cu wait "texto" [segundos]           espera o texto aparecer (padrão 10 s)
+  cu move X Y
+  cu type "texto"                      cola via clipboard (acento e ABNT2 ok; sobrescreve o clipboard)
+  cu key ctrl+l                        atalho (mods: ctrl shift alt super)
+  cu scroll N                          negativo = para cima
+  cu ws                                lista janelas por workspace (* = ativa)
+  cu ws N                              vai para o workspace N (aceita r+1, m-1, special:x)
+  cu focus ALVO                        foca janela por endereço, classe ou trecho do título
+  cu sendto N                          manda a janela ativa para o workspace N
 
-move() { read -r gx gy < <(to_global "$1" "$2"); hyprctl dispatch "hl.dsp.cursor.move({x=$gx,y=$gy})" >/dev/null; }
+Vários passos numa chamada só: cu focus firefox && cu key ctrl+l && cu type url && cu key enter
+"""
+import json
+import os
+import subprocess as sp
+import sys
+import time
 
-declare -A K=([ctrl]=29 [shift]=42 [alt]=56 [super]=125 [enter]=28 [esc]=1 [tab]=15
-  [backspace]=14 [delete]=111 [space]=57 [up]=103 [down]=108 [left]=105 [right]=106
-  [home]=102 [end]=107 [pageup]=104 [pagedown]=109 [f5]=63 [f11]=87)
-# letras e dígitos no layout físico (keycodes evdev)
-i=0; for c in q w e r t y u i o p; do K[$c]=$((16+i)); i=$((i+1)); done
-i=0; for c in a s d f g h j k l; do K[$c]=$((30+i)); i=$((i+1)); done
-i=0; for c in z x c v b n m; do K[$c]=$((44+i)); i=$((i+1)); done
-i=0; for c in 1 2 3 4 5 6 7 8 9 0; do K[$c]=$((2+i)); i=$((i+1)); done
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "cu.state")
+OCR_IMG = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "cu-ocr.png")
+TERMINALS = {"kitty", "foot", "Alacritty", "org.wezfurlong.wezterm", "com.mitchellh.ghostty"}
+BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
 
-key() {
-  IFS=+ read -ra parts <<<"${1,,}"; down=(); up=()
-  for p in "${parts[@]}"; do
-    code=${K[$p]:-}; [[ -n $code ]] || { echo "tecla desconhecida: $p" >&2; exit 2; }
-    down+=("$code:1"); up=("$code:0" "${up[@]}")
-  done
-  ydotool key "${down[@]}" "${up[@]}"
-}
+K = {"ctrl": 29, "shift": 42, "alt": 56, "super": 125, "enter": 28, "esc": 1, "tab": 15,
+     "backspace": 14, "delete": 111, "space": 57, "up": 103, "down": 108, "left": 105,
+     "right": 106, "home": 102, "end": 107, "pageup": 104, "pagedown": 109, "f5": 63, "f11": 87}
+for row, start in (("qwertyuiop", 16), ("asdfghjkl", 30), ("zxcvbnm", 44), ("1234567890", 2)):
+    K.update({c: start + i for i, c in enumerate(row)})
 
-case "${1:-}" in
-  shot)   read -r name _ < <(mon); grim -o "$name" "${2:-/tmp/cu.png}"; echo "${2:-/tmp/cu.png}" ;;
-  move)   move "$2" "$3" ;;
-  click)  move "$2" "$3"; sleep 0.05
-          case "${4:-left}" in
-            left) ydotool click 0xC0 >/dev/null ;; right) ydotool click 0xC1 >/dev/null ;;
-            middle) ydotool click 0xC2 >/dev/null ;; double) ydotool click -r 2 0xC0 >/dev/null ;;
-          esac ;;
-  type)   printf %s "$2" | wl-copy; sleep 0.1
-          cls=$(hyprctl activewindow -j | python -c 'import json,sys;print(json.load(sys.stdin).get("class",""))')
-          case "$cls" in kitty|foot|Alacritty|org.wezfurlong.wezterm|com.mitchellh.ghostty) key ctrl+shift+v ;; *) key ctrl+v ;; esac ;;
-  key)    key "$2" ;;
-  scroll) ydotool mousemove -w -x 0 -y "$2" ;;
-  ws)     if [[ -z "${2:-}" ]]; then  # lista workspaces e janelas; * = ativo
-            hyprctl clients -j | python -c '
-import json,sys,subprocess
-act=json.loads(subprocess.check_output(["hyprctl","activewindow","-j"]) or b"{}").get("address")
-cs=sorted(json.load(sys.stdin),key=lambda c:(c["workspace"].get("id",999),c["workspace"]["name"]))
-for c in cs:
-  print("*" if c["address"]==act else " ",c["workspace"]["name"].ljust(18),c["address"],c["class"].ljust(16),c["title"][:60])'
-          else hyprctl dispatch "hl.dsp.focus({workspace='$2'})" >/dev/null; fi ;;
-  focus)  # endereço 0x..., ou trecho do título/classe (primeira janela que bater)
-          addr=$(hyprctl clients -j | python -c '
-import json,sys
-q=sys.argv[1].lower()
-for c in json.load(sys.stdin):
-  if c["address"]==q or q in c["title"].lower() or q==c["class"].lower(): print(c["address"]); break' "$2")
-          [[ -n $addr ]] || { echo "nenhuma janela bate com: $2" >&2; exit 2; }
-          hyprctl dispatch "hl.dsp.focus({window='address:$addr'})" >/dev/null ;;
-  sendto) hyprctl dispatch "hl.dsp.window.move({workspace='$2'})" >/dev/null ;;
-  *)      sed -n '2,13p' "$0"; exit 1 ;;
-esac
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def hj(what):
+    out = sp.run(["hyprctl", what, "-j"], capture_output=True, text=True).stdout
+    return json.loads(out or "null")
+
+
+def dispatch(lua):
+    sp.run(["hyprctl", "dispatch", lua], capture_output=True)
+
+
+def own_terminal_active():
+    """True se a janela ativa é o terminal onde este processo roda (o do próprio agente)."""
+    pid = (hj("activewindow") or {}).get("pid")
+    p = os.getpid()
+    while pid and p > 1:
+        if p == pid:
+            return True
+        try:
+            p = int(open(f"/proc/{p}/stat").read().rsplit(")", 1)[1].split()[1])
+        except OSError:
+            return False
+    return False
+
+
+def guard():
+    if os.environ.get("CU_SELF") != "1" and own_terminal_active():
+        die("a janela ativa é o terminal do próprio agente; foque o app alvo antes (cu focus ...) "
+            "ou use CU_SELF=1 se for de propósito")
+
+
+def region(full):
+    """Retângulo lógico global (x, y, w, h) a capturar e a escala do monitor."""
+    m = next(m for m in hj("monitors") if m["focused"])
+    s = m["scale"]
+    w = hj("activewindow") or {}
+    if not full and w.get("address") and w.get("monitor") == m["id"]:
+        return (*w["at"], *w["size"], s)
+    return m["x"], m["y"], round(m["width"] / s), round(m["height"] / s), s
+
+
+def capture(path, full=False, half=False, k=None):
+    x, y, w, h, s = region(full)
+    k = k or s * (0.5 if half else 1)  # pixels da imagem por unidade lógica
+    fmt = ["-t", "jpeg", "-q", "80"] if path.endswith((".jpg", ".jpeg")) else []
+    sp.run(["grim", "-g", f"{x},{y} {w}x{h}", "-s", str(k), *fmt, path], check=True)
+    with open(STATE, "w") as f:
+        f.write(f"{x} {y} {k}")
+    return w * k, h * k
+
+
+def to_global(px, py):
+    try:
+        ox, oy, k = map(float, open(STATE).read().split())
+    except FileNotFoundError:  # sem captura ainda: vale o monitor inteiro
+        ox, oy, _, _, k = region(True)
+    return round(ox + px / k), round(oy + py / k)
+
+
+def move(px, py):
+    gx, gy = to_global(px, py)
+    dispatch(f"hl.dsp.cursor.move({{x={gx},y={gy}}})")
+
+
+def find(text):
+    """OCR da janela ativa; devolve [(x, y, trecho)] em pixels da imagem."""
+    capture(OCR_IMG, k=1)  # escala 1: OCR ~30% mais rápido sem perder leitura
+    tsv = sp.run(["tesseract", OCR_IMG, "-", "-l", "por", "--psm", "11", "tsv"],
+                 capture_output=True, text=True).stdout.splitlines()[1:]
+    lines = {}
+    for row in tsv:
+        c = row.split("\t")
+        if len(c) == 12 and c[11].strip() and float(c[10]) > 30:
+            lines.setdefault(tuple(c[2:5]), []).append((c[11], *map(int, c[6:10])))
+    q = text.lower().split()
+    hits = []
+    for words in lines.values():
+        for i in range(len(words) - len(q) + 1):
+            span = words[i:i + len(q)]
+            if all(a in b[0].lower() for a, b in zip(q, span)):
+                x0, y0 = span[0][1], min(b[2] for b in span)
+                x1 = span[-1][1] + span[-1][3]
+                y1 = max(b[2] + b[4] for b in span)
+                hits.append(((x0 + x1) // 2, (y0 + y1) // 2, " ".join(b[0] for b in span)))
+    return hits
+
+
+def key(combo):
+    codes = []
+    for p in combo.lower().split("+"):
+        if p not in K:
+            die(f"tecla desconhecida: {p}")
+        codes.append(K[p])
+    sp.run(["ydotool", "key", *[f"{c}:1" for c in codes], *[f"{c}:0" for c in reversed(codes)]],
+           capture_output=True)
+
+
+def click(args):
+    btn = args[-1] if args[-1] in (*BUTTONS, "double") else "left"
+    pos = [a for a in args if a != btn]
+    if len(pos) == 2 and all(p.lstrip("-").isdigit() for p in pos):
+        x, y = map(int, pos)
+    else:
+        hits = find(" ".join(pos))
+        if not hits:
+            die(f"texto não encontrado: {' '.join(pos)}")
+        x, y, _ = hits[0]
+    move(x, y)
+    time.sleep(0.05)
+    rep = ["-r", "2"] if btn == "double" else []
+    sp.run(["ydotool", "click", *rep, BUTTONS.get(btn, "0xC0")], capture_output=True)
+
+
+def main(a):
+    cmd, args = (a[0], a[1:]) if a else ("", [])
+    if cmd in ("find", "wait", "click", "move", "type", "key", "scroll"):
+        guard()
+    if cmd == "shot":
+        path = next((x for x in args if not x.startswith("--")), "/tmp/cu.jpg")
+        w, h = capture(path, "--full" in args, "--half" in args)
+        print(f"{path} {round(w)}x{round(h)}")
+    elif cmd == "find":
+        hits = find(" ".join(args))
+        for x, y, t in hits:
+            print(x, y, t)
+        sys.exit(0 if hits else 1)
+    elif cmd == "wait":
+        limit = time.time() + (float(args[1]) if len(args) > 1 else 10)
+        while time.time() < limit:
+            if hits := find(args[0]):
+                print(*hits[0])
+                return
+            time.sleep(0.3)
+        die(f"tempo esgotado esperando: {args[0]}")
+    elif cmd == "click":
+        click(args)
+    elif cmd == "move":
+        move(int(args[0]), int(args[1]))
+    elif cmd == "type":
+        sp.run(["wl-copy"], input=args[0], text=True)
+        time.sleep(0.1)
+        cls = (hj("activewindow") or {}).get("class", "")
+        key("ctrl+shift+v" if cls in TERMINALS else "ctrl+v")
+    elif cmd == "key":
+        key(args[0])
+    elif cmd == "scroll":
+        sp.run(["ydotool", "mousemove", "-w", "-x", "0", "-y", args[0]], capture_output=True)
+    elif cmd == "ws" and not args:
+        act = (hj("activewindow") or {}).get("address")
+        cs = sorted(hj("clients"), key=lambda c: (c["workspace"].get("id", 999), c["workspace"]["name"]))
+        for c in cs:
+            print("*" if c["address"] == act else " ", c["workspace"]["name"].ljust(18),
+                  c["address"], c["class"].ljust(16), c["title"][:60])
+    elif cmd == "ws":
+        dispatch(f"hl.dsp.focus({{workspace='{args[0]}'}})")
+    elif cmd == "focus":
+        q = args[0].lower()
+        addr = next((c["address"] for c in hj("clients")
+                     if c["address"] == q or q in c["title"].lower() or q == c["class"].lower()), None)
+        if not addr:
+            die(f"nenhuma janela bate com: {args[0]}")
+        dispatch(f"hl.dsp.focus({{window='address:{addr}'}})")
+    elif cmd == "sendto":
+        dispatch(f"hl.dsp.window.move({{workspace='{args[0]}'}})")
+    else:
+        print(__doc__)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

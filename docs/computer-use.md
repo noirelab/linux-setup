@@ -6,36 +6,44 @@ macOS. Aqui o agente controla o desktop pelo Bash com o script `cu`
 
 ## Requisitos
 
-- `grim` (screenshot), `ydotool` (mouse e teclado), `wl-clipboard`, `hyprctl`.
-  O `setup.sh` instala os três primeiros.
+- `grim`, `ydotool`, `wl-clipboard`, `tesseract` + `tesseract-data-por`, `hyprctl`.
 - `ydotool.service` como serviço de usuário, habilitado no login (o `setup.sh`
   faz isso ao instalar as units). O usuário precisa de acesso a `/dev/uinput`
   (ACL do grupo/seat; confira com `getfacl /dev/uinput`).
 
 ## Comandos
 
+`cu` sem argumentos mostra a ajuda. Resumo:
+
 ```
-cu shot [arquivo]          screenshot do monitor focado (padrão /tmp/cu.png)
-cu click X Y [right|middle|double]
-cu move X Y
-cu type "texto"            cola via clipboard (acento e ABNT2 ok)
-cu key ctrl+l              atalho; mods: ctrl shift alt super
-cu scroll N                negativo = para cima
-cu ws                      lista janelas por workspace (* = ativa)
-cu ws N                    vai para o workspace N (aceita r+1, m-1, special:x)
-cu focus ALVO              foca janela por endereço, classe ou trecho do título
-cu sendto N                manda a janela ativa para o workspace N
+cu shot [--full] [--half] [arquivo]  janela ativa em JPEG; --full = monitor, --half = meia resolução
+cu find "texto"                      OCR da janela ativa, imprime "X Y texto"
+cu click "texto" | X Y [right|middle|double]
+cu wait "texto" [segundos]           espera o texto aparecer
+cu move X Y / cu type "texto" / cu key ctrl+l / cu scroll N
+cu ws / cu ws N / cu focus ALVO / cu sendto N
 ```
 
-X e Y são pixels do screenshot. O script converte para a coordenada lógica
-global do Hyprland (posição do monitor e escala).
+X Y são pixels da última imagem capturada (`shot` ou `find`); o script guarda
+o recorte em `$XDG_RUNTIME_DIR/cu.state` e converte para a coordenada global
+do Hyprland.
 
-## Fluxo do agente
+## Fluxo do agente (barato primeiro)
 
-1. `cu ws` para ver onde está cada janela.
-2. `cu focus <app>` (troca de workspace sozinho).
-3. `cu shot`, ler a imagem, `cu click`/`cu type`/`cu key`.
-4. No fim, `cu focus` de volta na janela do agente.
+1. `cu ws` e `cu focus <app>` (texto, quase sem custo).
+2. Se o alvo tem texto visível: `cu click "Salvar"`, `cu wait "Pronto"`.
+   OCR custa ~0,5 s numa janela comum e poucos tokens.
+3. Só olhar a imagem quando precisar: `cu shot` (janela, ~65 ms) ou
+   `cu shot --full --half` para se orientar (~700 tokens contra ~1.800).
+4. Encadear passos numa chamada só com `&&` (cada chamada é uma rodada do agente).
+5. Páginas web: preferir a extensão do navegador, que lê o DOM.
+
+## Trava de segurança
+
+`click`, `type`, `key`, `find`, `wait`, `move` e `scroll` recusam agir quando a
+janela ativa é o terminal do próprio agente (detectado pela cadeia de PIDs).
+Sem isso, um foco que falhou faz o agente digitar no próprio prompt e enviar
+mensagens como se fosse o usuário (aconteceu no teste). `CU_SELF=1` libera.
 
 ## Armadilhas
 
@@ -47,3 +55,6 @@ global do Hyprland (posição do monitor e escala).
   Efeito colateral: sobrescreve o clipboard. Terminais usam `ctrl+shift+v`.
 - Workspaces especiais (`special:minimized`) não têm `id` no JSON, só `name`.
 - `cu shot` e os cliques valem para o monitor focado.
+- OCR (tesseract, `por`) em escala 1: ~30% mais rápido que na escala nativa;
+  0,75 já erra letras. Tempo cresce com a quantidade de texto na janela.
+- `--psm` e número de threads do tesseract quase não mudam o tempo.
