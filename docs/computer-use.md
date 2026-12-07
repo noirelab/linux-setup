@@ -17,8 +17,9 @@ macOS. Aqui o agente controla o desktop pelo Bash com o script `cu`
 
 ```
 cu shot [--full] [--half] [arquivo]  janela ativa em JPEG; --full = monitor, --half = meia resolução
+cu tree [--all]                      botões/campos/links da janela ativa via acessibilidade (AT-SPI)
 cu find "texto"                      OCR da janela ativa, imprime "X Y texto"
-cu click "texto" | X Y [right|middle|double]
+cu click "texto" | X Y [right|middle|double]   por nome: acessibilidade primeiro, OCR se não achar
 cu wait "texto" [segundos]           espera o texto aparecer
 cu move X Y / cu type "texto" / cu key ctrl+l / cu scroll N
 cu ws / cu ws N / cu focus ALVO / cu sendto N
@@ -31,12 +32,37 @@ do Hyprland.
 ## Fluxo do agente (barato primeiro)
 
 1. `cu ws` e `cu focus <app>` (texto, quase sem custo).
-2. Se o alvo tem texto visível: `cu click "Salvar"`, `cu wait "Pronto"`.
-   OCR custa ~0,5 s numa janela comum e poucos tokens.
+2. Se o alvo tem nome ou texto visível: `cu tree` para ver os controles e
+   `cu click "Salvar"`, `cu wait "Pronto"`. Pela acessibilidade: ~60 ms para
+   ler a árvore, ~0,3 s por clique, nome exato. Sem árvore (kitty, Electron),
+   cai para OCR: ~0,5 a 1,4 s, com erros de leitura.
 3. Só olhar a imagem quando precisar: `cu shot` (janela, ~65 ms) ou
-   `cu shot --full --half` para se orientar (~700 tokens contra ~1.800).
+   `cu shot --full --half` para se orientar. Custo de imagem =
+   ceil(w/28) x ceil(h/28) tokens: tela cheia ~2.690, `--half` ~700, e cada
+   imagem é reenviada nas rodadas seguintes.
 4. Encadear passos numa chamada só com `&&` (cada chamada é uma rodada do agente).
 5. Páginas web: preferir a extensão do navegador, que lê o DOM.
+
+## Acessibilidade (AT-SPI)
+
+Os apps só expõem a árvore quando `org.a11y.Status.IsEnabled` está ligado no
+bus de acessibilidade. O `autostart.lua` do Hyprland liga no login:
+
+```
+busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true
+```
+
+Apps já abertos antes disso precisam ser reabertos. Cobertura:
+
+- GTK e Qt: sim.
+- Firefox: sim depois de reiniciar; o perfil tem `user.js` com
+  `user_pref("accessibility.force_disabled", -1);` (o repo não gerencia o
+  perfil do Firefox, criar à mão em máquina nova).
+- Electron/Chromium: só com `--force-renderer-accessibility`.
+- kitty e outros terminais: não; usar OCR.
+
+Ações nativas do AT-SPI (`do_action`) são assíncronas; o `cu` clica pelo mouse
+na posição do elemento para manter a ordem dos passos.
 
 ## Trava de segurança
 
@@ -58,3 +84,10 @@ mensagens como se fosse o usuário (aconteceu no teste). `CU_SELF=1` libera.
 - OCR (tesseract, `por`) em escala 1: ~30% mais rápido que na escala nativa;
   0,75 já erra letras. Tempo cresce com a quantidade de texto na janela.
 - `--psm` e número de threads do tesseract quase não mudam o tempo.
+- RapidOCR (ONNX) foi testado em 2026-12-07 e perdeu: 1,2 a 1,8 s por imagem
+  mais ~1 s de carga do modelo por chamada, contra 0,4 a 1,3 s do tesseract.
+- Servidores MCP prontos para Hyprland (hypruse, hypr-cua-mcp,
+  computer-use-linux) fazem o mesmo, mas somam as definições das ferramentas
+  em toda mensagem; o `cu` via Bash não custa nada parado.
+- O `cu` usa `/usr/bin/python3` de propósito: precisa do `gi` (python-gobject)
+  do sistema, que um Python de conda/venv no PATH não tem.
