@@ -1,0 +1,7 @@
+{
+  "notificacao": {
+    "Stop": [
+      { "type": "command", "command": "/home/noirelab/.local/bin/agy-notify-stop", "timeout": 5 }
+    ]
+  }
+}

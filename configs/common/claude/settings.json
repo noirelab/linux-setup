@@ -35,6 +35,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/noirelab/.local/bin/claude-notify",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -137,6 +146,18 @@
             "type": "command",
             "command": "bash '/home/noirelab/.claude/hooks/herdr-agent-state.sh' session",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/noirelab/.local/bin/claude-notify",
+            "timeout": 5
           }
         ]
       }

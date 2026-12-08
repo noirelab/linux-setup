@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Hook Stop do agy: notifica quando o turno termina. Sempre devolve {} (deixa parar).
+in=$(cat)
+command -v jq &>/dev/null || { echo "{}"; exit 0; }
+reason=$(jq -r '.terminationReason // ""' <<<"$in")
+dir=$(jq -r '.cwd // ""' <<<"$in")
+case "$reason" in
+  USER_CANCELED) ;;
+  ERROR) notify-send -a agy "Antigravity (agy)" "Parou com erro em ${dir##*/}" &>/dev/null & ;;
+  *) notify-send -a agy "Antigravity (agy)" "Resposta pronta em ${dir##*/}" &>/dev/null & ;;
+esac
+echo '{}'

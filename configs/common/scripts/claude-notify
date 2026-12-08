@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Hooks Stop e Notification(permission_prompt) do Claude Code: notificação imediata.
+in=$(cat)
+command -v jq &>/dev/null || exit 0
+ev=$(jq -r '.hook_event_name // ""' <<<"$in")
+dir=$(jq -r '.cwd // ""' <<<"$in")
+if [ "$ev" = Stop ]; then
+  notify-send -a claude "Claude Code" "Resposta pronta em ${dir##*/}" &>/dev/null &
+else
+  notify-send -a claude "Claude Code" "$(jq -r '.message // "Aguardando sua aprovação"' <<<"$in")" &>/dev/null &
+fi
+exit 0

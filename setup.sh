@@ -167,6 +167,13 @@ if confirm "Install Kitty & Nerd Fonts?"; then
         echo "    - Custom scripts deployed."
     fi
 
+    # Notification sound used by nava-notifyd
+    if [ -d "$SCRIPT_DIR/configs/common/sounds" ]; then
+        mkdir -p ~/.local/share/sounds
+        cp -r "$SCRIPT_DIR/configs/common/sounds/"* ~/.local/share/sounds/
+        echo "    - Notification sounds deployed."
+    fi
+
     # yt-dlp: [default] brings yt-dlp-ejs, which solves YouTube's JS challenge
     # with node (see configs/common/yt-dlp/config; it defaults to mp4 in ~/Downloads)
     if command -v uv >/dev/null; then
@@ -285,6 +292,14 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     done
     chmod +x ~/.claude/hooks/* 2>/dev/null
     echo "    - Skills, hooks, agents, commands and settings deployed."
+    # Desktop notifications come from the Stop/Notification hooks (claude-notify);
+    # the built-in one only fires after ~60 s idle, so it is turned off.
+    # cat > keeps the file's mode; run with Claude Code closed, it rewrites this file.
+    if [ -f ~/.claude.json ] && command -v jq &> /dev/null; then
+        t=$(mktemp)
+        jq '.preferredNotifChannel="notifications_disabled"' ~/.claude.json > "$t" && cat "$t" > ~/.claude.json
+        rm -f "$t"
+    fi
 
     # Plugins: re-add marketplaces, then install only the plugins that
     # settings.json enables (disabled ones stay uninstalled on a new machine).
@@ -326,6 +341,9 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     done
     [ -d "$SCRIPT_DIR/configs/common/antigravity/agents" ] \
         && cp "$SCRIPT_DIR/configs/common/antigravity/agents/"*.md ~/.gemini/config/agents/
+    # Stop hook: desktop notification when a turn ends (agy-notify-stop)
+    [ -f "$SCRIPT_DIR/configs/common/antigravity/hooks.json" ] \
+        && cp "$SCRIPT_DIR/configs/common/antigravity/hooks.json" ~/.gemini/config/hooks.json
     echo "    - Antigravity: skills linked, subagents deployed."
 
     # gstack lives in its own git repo (too large to vendor here).

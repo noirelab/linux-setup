@@ -131,7 +131,7 @@ mint-setup/
     │   ├── claude/       # Claude Code: settings.json, hooks/, agents/, commands/,
     │   │                 #   skills/ (active), skills-off/ (parked), plugins/
     │   │                 #   (manifests only), external-skills.json (gstack pin)
-    │   ├── antigravity/  # agents/: the reviewers converted to Antigravity (agy) subagents
+    │   ├── antigravity/  # agents/: the reviewers converted to Antigravity (agy) subagents; hooks.json: Stop notification
     │   ├── vscode/       # VS Code User: settings, keybindings, mcp, snippets
     │   ├── btop/         # btop.conf + theme
     │   ├── alacritty/    # alacritty.toml + Noctalia theme
@@ -146,6 +146,7 @@ mint-setup/
     │   ├── easyeffects/  # input presets (voz-limpa = RNNoise) + easyeffectsrc
     │   ├── yt-dlp/       # config: node as JS runtime, mp4 into ~/Downloads
     │   ├── scripts/      # hand-written ~/.local/bin scripts (binaries excluded)
+    │   ├── sounds/       # ~/.local/share/sounds (nava/notificacao.oga, the nava-notifyd sound)
     │   └── wallpapers/
     ├── arch/             # Hyprland ecosystem
     │   ├── hypr/         # hyprland.lua + config/*.lua (the live Lua provider)
