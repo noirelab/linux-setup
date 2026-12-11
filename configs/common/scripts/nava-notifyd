@@ -62,6 +62,12 @@ DEFAULT_TIMEOUT_LOW_MS = 3500
 MIN_TIMEOUT_MS = 1800
 MAX_TIMEOUT_MS = 30000
 SOUND_THROTTLE_S = 0.45
+HAPTIC_BIN = Path.home() / ".local" / "bin" / "haptic"
+# (padrao no app_name+desktop_entry+titulo+corpo, waveform do MX Master 4)
+HAPTIC_RULES = (
+    (re.compile(r"whatsapp", re.I), "3"),
+    (re.compile(r"\bclaude\b", re.I), "1"),
+)
 
 FDO_XML = """
 <node>
@@ -513,6 +519,20 @@ class NavaNotifyDaemon:
         except Exception:
             pass
         return monitors.get_item(0)
+
+    def _haptic(self, item: NotifItem) -> None:
+        if not HAPTIC_BIN.is_file():
+            return
+        hay = f"{item.app_name} {item.desktop_entry} {item.summary} {item.body}"
+        for pattern, waveform in HAPTIC_RULES:
+            if pattern.search(hay):
+                subprocess.Popen(
+                    [str(HAPTIC_BIN), waveform],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return
 
     def _play_sound(self, hints: dict[str, Any], urgency: int) -> None:
         if self.dnd or urgency == 0 or hints.get("suppress-sound"):
@@ -990,6 +1010,7 @@ class NavaNotifyDaemon:
         # Em DND, suprimir toasts normais/baixos; criticos ainda aparecem
         if not self.dnd or urgency == 2:
             self._play_sound(hints, urgency)
+            self._haptic(item)
             self._show_toast(item)
 
         return nid
