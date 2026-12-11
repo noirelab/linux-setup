@@ -1,0 +1,6 @@
+# Seed for a fresh OpenLogi install. __SERIAL__ is filled by setup.sh from
+# `openlogi list`; the agent adds the rest of the file on first run.
+schema_version = 11
+
+[devices."serial:__SERIAL__".bindings]
+GestureButton = { RunShellCommand = "$HOME/.local/bin/media-toggle" }

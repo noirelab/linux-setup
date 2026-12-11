@@ -469,6 +469,21 @@ if [ "$DISTRO" == "arch" ]; then
         install_aur "elephant"
         install_aur "elephant-desktopapplications"
 
+        # OpenLogi (MX Master 4 remapping). The gesture button runs media-toggle
+        # (pauses everything playing, else resumes the latest player). The agent
+        # rewrites config.toml, so the repo copy only seeds a fresh install.
+        install_aur "openlogi"
+        mkdir -p ~/.config/openlogi
+        # The seed is keyed by device serial: it needs the mouse online (openlogi list).
+        if [ ! -f ~/.config/openlogi/config.toml ]; then
+            OL_SERIAL=$(openlogi list 2>/dev/null | grep -o 'serial=[0-9A-Za-z]*' | head -1 | cut -d= -f2 | tr 'A-Z' 'a-z')
+            if [ -n "$OL_SERIAL" ]; then
+                sed "s/__SERIAL__/$OL_SERIAL/" "$SCRIPT_DIR/configs/common/openlogi/config.toml" > ~/.config/openlogi/config.toml
+            else
+                echo -e "${YELLOW}    - OpenLogi: mouse not found, skipping config seed (rerun with the mouse connected).${NC}"
+            fi
+        fi
+
         # Hub calendar reads Google Calendar through its secret iCal address
         # (~/.config/noctalia/gcal.urls, one per line, created by hand)
         sudo pacman -S --needed --noconfirm python-recurring-ical-events
