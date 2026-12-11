@@ -65,7 +65,6 @@ SOUND_THROTTLE_S = 0.45
 HAPTIC_BIN = Path.home() / ".local" / "bin" / "haptic"
 # (padrao no app_name+desktop_entry+titulo+corpo, waveform do MX Master 4)
 HAPTIC_RULES = (
-    (re.compile(r"whatsapp", re.I), "3"),
     (re.compile(r"\bclaude\b", re.I), "1"),
 )
 
