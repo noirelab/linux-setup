@@ -15,6 +15,8 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("systemctl --user start awww-daemon.service")
     hl.exec_cmd("awww img " .. os.getenv("HOME") .. "/Pictures/wallpaper.jpg --outputs DP-1,HDMI-A-1")
     hl.exec_cmd("noctalia")
+    -- MX Master 4 vibra quando uma janela arrastada encaixa no tiling ou muda de monitor
+    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/hypr-haptic")
     hl.exec_cmd("xhost +SI:localuser:root")
     hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/dock-special.sh")
     -- AT-SPI ligado: apps GTK/Qt/Firefox expõem botões e campos para o `cu` (computer use)

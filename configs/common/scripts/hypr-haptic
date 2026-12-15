@@ -1,0 +1,13 @@
+#!/bin/sh
+# Vibra o MX Master 4 quando uma janela arrastada encaixa no tiling ou muda de monitor/workspace.
+# Eventos do socket2 do Hyprland: arrastar uma janela tiled a deixa flutuante e soltá-la
+# emite changefloatingmode>>ADDR,0; cruzar de monitor emite movewindowv2.
+haptic="$HOME/.local/bin/haptic"
+socat -u "UNIX-CONNECT:$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock" - |
+while IFS= read -r line; do
+    case "$line" in
+        changefloatingmode\>\>*,0) "$haptic" 2 & ;;   # SHARP_COLLISION
+        movewindowv2\>\>*,special*) ;;               # minimizar / scratchpad não vibra
+        movewindowv2\>\>*) "$haptic" 0 & ;;          # SHARP_STATE_CHANGE
+    esac
+done
