@@ -1,8 +1,17 @@
+---
+name: security-standards
+description: >-
+  Padrões globais de segurança para servidor, API, auth, formulário, upload,
+  webhook, pagamento, Supabase e LLM/agentes (OWASP Top 10:2025, ASVS 5.0,
+  OWASP LLM). Ativar antes de desenhar ou implementar qualquer código com
+  superfície de ataque ou backend.
+---
+
 # Segurança
 
 Vale para qualquer código com servidor: web, API, bot, worker, script
 exposto, backend Python. Segurança entra no desenho da feature e tem teste;
-não é etapa final. Entre conveniência e segurança, segurança, e me avisar o
+não é etapa final. Entre conveniência e segurança, segurança, e avisar o
 custo. Base: OWASP Top 10:2025, ASVS 5.0 nível 2, OWASP Top 10 para LLM.
 
 ## Mapa rápido (OWASP Top 10:2025)

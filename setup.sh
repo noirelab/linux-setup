@@ -276,14 +276,39 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
     # is not versioned; copy it from the old machine if you want it back.
     AGENTS_SRC="$SCRIPT_DIR/configs/common/agents"
     if [ -d "$AGENTS_SRC" ]; then
-        mkdir -p ~/.agents/memory ~/.codex ~/.gemini
+        mkdir -p ~/.agents/memory ~/.agents/skills ~/.codex ~/.gemini/config
         cp "$AGENTS_SRC/"*.md ~/.agents/
-        for link in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.gemini/AGENTS.md; do
+        for link in ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.gemini/config/AGENTS.md ~/.gemini/AGENTS.md; do
             # keep a hand-written file instead of silently replacing it
             [ -f "$link" ] && [ ! -L "$link" ] && mv "$link" "$link.bak" && echo "    - $link moved to $link.bak"
             ln -sfn ~/.agents/AGENTS.md "$link"
         done
-        [ -f ~/.agents/memory/MEMORY.md ] || printf '# Memória\n\n' > ~/.agents/memory/MEMORY.md
+        if [ ! -f ~/.agents/memory/MEMORY.md ]; then
+            cat <<'EOF' > ~/.agents/memory/MEMORY.md
+# Memória
+
+Índice de memórias compartilhado entre Claude Code, Codex e Antigravity.
+
+## Regras para salvar
+
+- Um fato por arquivo em `~/.agents/memory/`, nome em kebab-case. Memória de projeto começa com o nome do projeto (`projeto-...`).
+- Formato:
+  ```markdown
+  ---
+  name: <igual ao nome do arquivo, sem .md>
+  description: <uma linha, usada para decidir se é relevante>
+  metadata:
+    type: user | feedback | project | reference
+  ---
+  <o fato. Em feedback e project, terminar com **Why:** e **How to apply:**.
+  Links para outras memórias com [[nome]].>
+  ```
+- Depois de criar, adicionar uma linha na seção certa abaixo: `- [nome](nome.md): gancho curto`.
+- Salvar: preferências e correções (com o porquê), decisões de projeto fora do código, onde as coisas ficam, armadilhas que custaram tempo.
+- Não salvar: o que o repo ou o git já registram, detalhes só de uma conversa, segredos (nunca).
+- Antes de criar, procurar se já existe e atualizar em vez de duplicar. Datas sempre absolutas. Apagar memória que ficou errada.
+EOF
+        fi
         echo "    - ~/.agents rules linked into Claude, Codex and Antigravity."
     fi
     [ -f "$CLAUDE_SRC/settings.json" ] && cp "$CLAUDE_SRC/settings.json" ~/.claude/settings.json
@@ -328,16 +353,22 @@ if confirm "Install/restore Claude Code config (skills, plugins, hooks)?"; then
         echo "    - Telegram /tg skill ready (plugin enabled only in the claude-tg session)."
     fi
 
-    # Antigravity (agy): AGENTS.md is linked above; skills are linked one by
-    # one from ~/.claude/skills (same SKILL.md format; synced/ and the gstack
-    # router are Claude-only); subagents are the reviewers converted to agy's
-    # format (read_file/run_command tools, model inherit).
-    mkdir -p ~/.gemini/config/skills ~/.gemini/config/agents
+    # Antigravity (agy) & shared skills: AGENTS.md is linked above; skills are
+    # linked one by one from ~/.claude/skills (same SKILL.md format; synced/
+    # and the gstack router are Claude-only); subagents are the reviewers
+    # converted to agy's format (read_file/run_command tools, model inherit).
+    mkdir -p ~/.gemini/config/skills ~/.gemini/config/agents ~/.agents/skills
     find ~/.gemini/config/skills -maxdepth 1 -xtype l -delete
+    find ~/.agents/skills -maxdepth 1 -xtype l -delete
     for s in ~/.claude/skills/*/; do
-        n=$(basename "$s")
+        n=$(basename -- "$s")
         case "$n" in synced|gstack) continue ;; esac
-        [ -f "$s/SKILL.md" ] && ln -sfn "${s%/}" ~/.gemini/config/skills/"$n"
+        if [ -f "$s/SKILL.md" ]; then
+            ln -sfn -- "${s%/}" ~/.gemini/config/skills/"$n"
+            # Expose non-symlinked skills (like web-standards, security-standards)
+            # in ~/.agents/skills too so Antigravity and Codex discover them.
+            [ ! -L "${s%/}" ] && [ ! -e ~/.agents/skills/"$n" ] && ln -sfn -- "${s%/}" ~/.agents/skills/"$n"
+        fi
     done
     [ -d "$SCRIPT_DIR/configs/common/antigravity/agents" ] \
         && cp "$SCRIPT_DIR/configs/common/antigravity/agents/"*.md ~/.gemini/config/agents/

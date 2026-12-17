@@ -163,14 +163,10 @@
       }
     ]
   },
-  "statusLine": {
-    "type": "command",
-    "command": "bash /home/noirelab/.claude/plugins/cache/ponytail/ponytail/*/hooks/ponytail-statusline.sh"
-  },
   "enabledPlugins": {
     "ui-ux-pro-max@ui-ux-pro-max-skill": false,
     "figma@claude-plugins-official": false,
-    "ponytail@ponytail": true,
+    "ponytail@ponytail": false,
     "vercel@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": true,
     "caveman@caveman": false,
@@ -237,14 +233,6 @@
   },
   "language": "portuguese",
   "effortLevel": "high",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    },
-    "claude-sonnet-5-5": {
-      "effortLevel": "medium"
-    }
-  },
   "pluginConfigs": {},
   "voice": {
     "enabled": true,

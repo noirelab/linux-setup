@@ -43,8 +43,9 @@ echo "[+] Backing up Claude Code..."
 CLAUDE_DST="$CFG/common/claude"
 mkdir -p "$CLAUDE_DST/plugins"
 
-# Global agent rules: ~/.agents holds AGENTS.md (+ web.md, security.md) for
-# Claude, Codex and Antigravity; ~/.claude/CLAUDE.md is a symlink to it.
+# Global agent rules: ~/.agents holds AGENTS.md for Claude, Codex and
+# Antigravity; ~/.claude/CLAUDE.md and ~/.gemini/config/AGENTS.md link to it.
+# web-standards and security-standards live as skills in ~/.claude/skills/.
 # memory/ is never saved: it is personal and this repo is public.
 sync ~/.agents "$CFG/common/agents" --exclude=memory --exclude=skills \
     && echo "    - ~/.agents rules saved (memory excluded)."
@@ -87,8 +88,9 @@ fi
 # --- 3. ANTIGRAVITY (agy) ---
 echo "[+] Backing up Antigravity..."
 # Rules and skills are symlinks to ~/.agents and ~/.claude/skills that
-# setup.sh recreates; only the converted subagents are saved.
+# setup.sh recreates; only the converted subagents and hooks.json are saved.
 sync ~/.gemini/config/agents "$CFG/common/antigravity/agents" && echo "    - Antigravity subagents saved."
+[ -f ~/.gemini/config/hooks.json ] && mkdir -p "$CFG/common/antigravity" && cp ~/.gemini/config/hooks.json "$CFG/common/antigravity/hooks.json" && echo "    - Antigravity hooks.json saved."
 
 # --- 4. SYSTEMD USER UNITS ---
 sync ~/.config/systemd/user "$CFG/common/systemd" --exclude='*.wants/'

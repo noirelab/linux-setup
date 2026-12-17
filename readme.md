@@ -127,7 +127,7 @@ mint-setup/
     │   ├── kitty/        # kitty.conf + theme
     │   ├── tmux/         # tmux.conf
     │   ├── agents/       # ~/.agents: AGENTS.md (global rules for Claude, Codex,
-    │   │                 #   Antigravity), web.md, security.md. Memory is not versioned
+    │   │                 #   Antigravity). Memory is not versioned; web/security are skills
     │   ├── claude/       # Claude Code: settings.json, hooks/, agents/, commands/,
     │   │                 #   skills/ (active), skills-off/ (parked), plugins/
     │   │                 #   (manifests only), external-skills.json (gstack pin)
@@ -283,11 +283,11 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.config/fish/` | `configs/common/fish/` (config, functions, conf.d, variables) |
 | `~/.bashrc` | `configs/common/.bashrc` |
 | `~/.tmux.conf` | `configs/common/tmux/` |
-| `~/.agents/*.md` (CLAUDE.md, Codex and Antigravity `AGENTS.md` link here) | `configs/common/agents/` |
+| `~/.agents/AGENTS.md` (CLAUDE.md, Codex and Antigravity `AGENTS.md` link here) | `configs/common/agents/` |
 | `~/.claude/settings.json` | `configs/common/claude/` |
 | `~/.claude/{hooks,agents,commands,skills,skills-off}/` | `configs/common/claude/` |
 | `~/.claude/plugins/*.json` | `configs/common/claude/plugins/` (manifests only) |
-| `~/.gemini/config/agents/` | `configs/common/antigravity/agents/` (skills and `AGENTS.md` are symlinks recreated by `setup.sh`) |
+| `~/.gemini/config/{agents/,hooks.json}` | `configs/common/antigravity/` (skills and `AGENTS.md` are symlinks recreated by `setup.sh`) |
 | `~/.config/systemd/user/*.service` | `configs/common/systemd/` |
 | `~/.local/bin/` (text scripts only) | `configs/common/scripts/` |
 | `~/.config/{btop,alacritty,opendeck,herdr}/` | `configs/common/*/` |

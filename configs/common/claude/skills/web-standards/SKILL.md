@@ -1,7 +1,16 @@
+---
+name: web-standards
+description: >-
+  Padrões globais de web e frontend: stack (Next.js App Router, Tailwind,
+  shadcn/ui, Zod, Drizzle, Better Auth), processo de design, tipografia,
+  layout, cor, interação, formulários, animação, performance e verificação no
+  navegador. Ativar antes de qualquer trabalho de web ou frontend.
+---
+
 # Web e frontend
 
-Segurança não está aqui: ler também `~/.agents/security.md` sempre que houver
-servidor, auth, formulário, upload, API ou pagamento.
+Segurança não está aqui: ativar também a skill `security-standards` sempre que
+houver servidor, auth, formulário, upload, API ou pagamento.
 
 ## Stack padrão
 
@@ -167,7 +176,7 @@ direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
 
 ## Verificação antes de dizer que está pronto
 
-1. Abrir no navegador (Chrome via MCP) e tirar screenshot em 375, 768 e
+1. Abrir no navegador (browser/MCP disponível) e tirar screenshot em 375, 768 e
    1440px (mais ultra-wide se for landing), claro e escuro se houver. Olhar
    de verdade: alinhamento, quebra, texto cortado, contraste, overflow.
 2. Forçar os estados: vazio, erro, carregando, conteúdo enorme.
