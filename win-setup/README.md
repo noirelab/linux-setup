@@ -85,7 +85,7 @@ Funciona no Windows PowerShell 5.1 e no PowerShell 7. Os `.ps1` são UTF-8 com B
 | 8 | `desktop` | Hyprland + Noctalia + Walker + OpenLogi | GlazeWM + AutoHotkey v2, inicialização automática, atalhos nativos liberados, Print = recorte, teclado pt-BR + US-Internacional |
 | 9 | (systemd user units) | chico, awww, ydotool... | Não portados (veja abaixo); a única tarefa agendada é a limpeza semanal |
 | 10 | `bloqueio` | Hyprlock + Hypridle | Proteção de tela com senha aos 5 min, monitor desliga aos 5,5 min |
-| 11 | `bashrc` | `.bashrc` | `.bashrc` para o Git Bash (zoxide/cargo protegidos) e `.gitconfig` (helper do gh pelo PATH) |
+| 11 | `bashrc` | `.bashrc` | `.bashrc` para o Git Bash (zoxide/cargo protegidos) e `.gitconfig` (helper do gh só se `gh auth status` passar; senão o GitHub fica com o gerenciador de credenciais do Windows) |
 
 ### O que cada seção configura em detalhe
 
@@ -383,7 +383,7 @@ win-setup/
 | `~\.gemini\config\agents`, `hooks.json` | `configs/common/antigravity/agents/`, `win-setup/configs/windows/antigravity/` |
 | `~\.codex\config.toml` | `win-setup/configs/windows/codex/` |
 | `~\.glzr\glazewm\`, `~\.config\ahk\nava.ahk` | `win-setup/configs/windows/glazewm/`, `.../ahk/` |
-| `~\.gitconfig` (helper do gh volta para `/usr/bin/gh`) | `configs/common/.gitconfig` |
+| `~\.gitconfig` (as seções do gh do Linux ficam como estão no repo) | `configs/common/.gitconfig` |
 | `%APPDATA%\Code\User\{settings,keybindings,mcp}.json`, `snippets` | `configs/common/vscode/User/` |
 | `%APPDATA%\opendeck` (sem `plugins`) | `configs/common/opendeck/` |
 | `%APPDATA%\yt-dlp\config` (pulado se tiver credenciais) | `configs/common/yt-dlp/` |

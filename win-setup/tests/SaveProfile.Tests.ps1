@@ -93,6 +93,34 @@ Describe 'save_profile.ps1: home novo do Windows não apaga nada do Linux' {
     }
 }
 
+Describe 'save_profile.ps1: .gitconfig do Windows sem o gh não tira o gh do Linux' {
+    $repo = Copy-WsRepo (New-WsTempDir 'repo-git')
+    $win = Join-Path $repo 'win-setup'
+    $gcommon = Join-Path $repo 'configs\common\.gitconfig'
+    $before = [IO.File]::ReadAllText($gcommon)
+    $h = New-WsTempDir 'home-git'
+    $rs = Invoke-WsSetup -TargetHome $h -Extra @('-Sections', 'bashrc') -WinRoot $win -GhAuth '0'
+
+    It 'sem mudança no Windows: o .gitconfig do repo fica idêntico' {
+        $rs.ExitCode | Should Be 0
+        $r = Invoke-WsScript -Script (Join-Path $win 'save_profile.ps1') -Arguments @('-SourceHome', $h, '-LogFile', (Join-Path $WsTestRoot 'sp-git.log'))
+        $r.ExitCode | Should Be 0
+        [IO.File]::ReadAllText($gcommon) | Should BeExactly $before
+    }
+    It 'mudança no Windows volta e as seções do gh do Linux continuam' {
+        $p = Join-Path $h '.gitconfig'
+        [IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p).TrimEnd() + "`n[init]`n`tdefaultBranch = main`n")
+        $r = Invoke-WsScript -Script (Join-Path $win 'save_profile.ps1') -Arguments @('-SourceHome', $h, '-LogFile', (Join-Path $WsTestRoot 'sp-git2.log'))
+        $r.ExitCode | Should Be 0
+        $t = [IO.File]::ReadAllText($gcommon)
+        $t | Should Match 'defaultBranch = main'
+        $t | Should Match '\[credential "https://github\.com"\]'
+        $t | Should Match '\[credential "https://gist\.github\.com"\]'
+        ([regex]::Matches($t, '!/usr/bin/gh auth git-credential')).Count | Should Be 2
+        $t | Should Not Match '!gh auth'
+    }
+}
+
 Describe 'save_profile.ps1: repo mais novo (git pull) não é revertido' {
     $repo = Copy-WsRepo (New-WsTempDir 'repo-newer')
     $win = Join-Path $repo 'win-setup'

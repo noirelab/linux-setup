@@ -36,10 +36,11 @@ function Invoke-WsScript {
 
 function Invoke-WsSetup {
     # setup.ps1 (do repo ou de uma cópia) num home falso, sempre com log fora do %TEMP% real.
-    param([string]$TargetHome, [string[]]$Extra = @(), [string]$WinRoot = $WsWinRoot)
+    # WS_GH_AUTH fixa se o gh conta como logado (padrão: sim), para o .gitconfig não depender da máquina.
+    param([string]$TargetHome, [string[]]$Extra = @(), [string]$WinRoot = $WsWinRoot, [string]$GhAuth = '1')
     $log = Join-Path $WsTestRoot ('setup-{0}.log' -f [guid]::NewGuid().ToString('N').Substring(0, 8))
     $a = @('-TargetHome', $TargetHome, '-LogFile', $log) + $Extra
-    $r = Invoke-WsScript -Script (Join-Path $WinRoot 'setup.ps1') -Arguments $a
+    $r = Invoke-WsScript -Script (Join-Path $WinRoot 'setup.ps1') -Arguments $a -Env @{ WS_GH_AUTH = $GhAuth }
     $r | Add-Member -NotePropertyName Log -NotePropertyValue $log
     return $r
 }

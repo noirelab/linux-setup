@@ -146,7 +146,7 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
 ### bashrc
 - `~\.bashrc` = `configs/common/.bashrc` com finais de linha LF, `zoxide init` e `.cargo/env`
   protegidos, e o bloco `# --- win-setup (Git Bash no Windows) ---` no fim. `bash -n ~/.bashrc` deve passar.
-- `~\.gitconfig` com `!gh auth git-credential` no lugar de `!/usr/bin/gh auth git-credential`.
+- `~\.gitconfig`: com o gh logado, `!gh auth git-credential` no lugar de `!/usr/bin/gh auth git-credential`; sem o gh logado, sem as seções de credencial (`WS_GH_AUTH=1` ou `0` força a resposta nos testes).
 
 ## save_profile.ps1
 - `-DryRun` não escreve nada no repo.

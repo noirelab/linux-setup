@@ -203,6 +203,39 @@ function Read-TextFile {
     return [System.IO.File]::ReadAllText($Path)
 }
 
+# ---------------------------------------------------------------- .gitconfig (helper do gh)
+
+function Split-GitGhCredential {
+    # Separa do .gitconfig as seções [credential "https://github.com"] e de gist.github.com
+    # (as que trocam o gerenciador de credenciais pelo gh). Rest: o resto; Gh: só essas seções.
+    param([string]$Text)
+    $nl = "`n"
+    if ($Text -match "`r`n") { $nl = "`r`n" }
+    $rest = New-Object System.Collections.Generic.List[string]
+    $gh = New-Object System.Collections.Generic.List[string]
+    $inGh = $false
+    foreach ($line in ($Text -split "`r?`n")) {
+        if ($line -match '^\s*\[') { $inGh = ($line -match '^\s*\[credential\s+"https://(gist\.)?github\.com/?"\]') }
+        if ($inGh) { $gh.Add($line) } else { $rest.Add($line) }
+    }
+    return [pscustomobject]@{
+        Rest    = ($rest -join $nl).TrimEnd()
+        Gh      = ($gh -join $nl).TrimEnd()
+        Newline = $nl
+    }
+}
+
+function Test-GhLoggedIn {
+    # gh instalado e logado? WS_GH_AUTH=1/0 força a resposta (testes, home falso).
+    if ($env:WS_GH_AUTH -eq '1') { return $true }
+    if ($env:WS_GH_AUTH -eq '0') { return $false }
+    if (-not (Test-Cmd 'gh')) { return $false }
+    & gh auth status *> $null
+    $ok = ($LASTEXITCODE -eq 0)
+    $global:LASTEXITCODE = 0
+    return $ok
+}
+
 function Backup-File {
     # Guarda uma cópia com data antes de sobrescrever (mesma ideia do .bashrc.backup do setup.sh).
     param([string]$Path)

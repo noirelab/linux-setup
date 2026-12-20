@@ -1037,14 +1037,24 @@ function Invoke-SectionBashrc {
     }
 
     Write-Step '.gitconfig'
-    $g = (Read-TextFile (Join-Path $Common '.gitconfig')).Replace('!/usr/bin/gh auth git-credential', '!gh auth git-credential')
+    # O .gitconfig comum troca o gerenciador de credenciais pelo gh. Sem o gh logado isso deixa o
+    # git sem senha no push, então nesse caso as seções do gh saem e o do Windows continua valendo.
+    $gc = Read-TextFile (Join-Path $Common '.gitconfig')
+    $useGh = Test-GhLoggedIn
+    if ($useGh) { $g = $gc.Replace('!/usr/bin/gh auth git-credential', '!gh auth git-credential') }
+    else {
+        $parts = Split-GitGhCredential $gc
+        $g = $parts.Rest + $parts.Newline
+    }
     $gdst = Join-Path $TargetHome '.gitconfig'
     if ((Test-Path -LiteralPath $gdst) -and ((Read-TextFile $gdst) -eq $g)) { Write-Info '.gitconfig já atualizado.' }
     else {
         Backup-File $gdst
         Write-TextFile -Path $gdst -Content $g
-        if (-not $script:WS.DryRun) { Write-Info '.gitconfig atualizado (credential helper do gh pelo PATH).' }
+        if (-not $script:WS.DryRun) { Write-Info '.gitconfig atualizado.' }
     }
+    if ($useGh) { Write-Info 'Credenciais do GitHub pelo gh (gh auth git-credential).' }
+    else { Write-Info 'gh não está logado: o GitHub usa o gerenciador de credenciais do Windows. Para usar o gh, rode gh auth login e depois esta seção de novo.' }
 }
 
 # ============================================================================ main

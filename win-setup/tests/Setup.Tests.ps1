@@ -113,7 +113,12 @@ Describe 'setup.ps1 -All num home falso (implantação real dos arquivos)' {
         $r1.Output | Should Not Match ' x '
     }
     It 'não tenta rede nem sistema: winget/registro/fila de admin pulados' {
-        $r1.Output | Should Match '\[home falso\] pulado: winget install'
+        # o winget aparece pulado se faltar algum app nesta máquina; com tudo instalado não aparece,
+        # mas em nenhum caso pode rodar uma instalação de verdade
+        # (o log grava "run: <ação>" só quando a ação executa de verdade)
+        $log = [IO.File]::ReadAllText($r1.Log)
+        $log | Should Not Match 'run: winget'
+        $log | Should Not Match 'run: reg '
         $r1.Output | Should Match '\[home falso\] pulado: reg HKCU'
         $r1.Output | Should Match '\[home falso\] pulado: \(admin\)'
     }
@@ -238,10 +243,24 @@ Describe 'setup.ps1 -All num home falso (implantação real dos arquivos)' {
         $bash = Find-WsBash
         if ($bash) { & $bash -n ($p -replace '\\', '/'); $LASTEXITCODE | Should Be 0 }
     }
-    It '.gitconfig com o helper do gh pelo PATH' {
+    It '.gitconfig com gh logado: helper do gh pelo PATH' {
         $t = [IO.File]::ReadAllText((Join-Path $h '.gitconfig'))
         $t | Should Match '!gh auth git-credential'
         $t | Should Not Match '/usr/bin/gh'
+        $r1.Output | Should Match 'Credenciais do GitHub pelo gh'
+    }
+    It '.gitconfig sem gh logado: sem seção de credencial, gerenciador do Windows continua' {
+        $hg = New-WsTempDir 'nogh'
+        $rg = Invoke-WsSetup -TargetHome $hg -Extra @('-Sections', 'bashrc') -GhAuth '0'
+        $rg.ExitCode | Should Be 0
+        $t = [IO.File]::ReadAllText((Join-Path $hg '.gitconfig'))
+        $t | Should Match '\[user\]'
+        $t | Should Match 'name = noirelab'
+        $t | Should Not Match 'credential|gh auth|helper'
+        $rg.Output | Should Match 'gh não está logado'
+        # segunda execução não regrava
+        $rg2 = Invoke-WsSetup -TargetHome $hg -Extra @('-Sections', 'bashrc') -GhAuth '0'
+        $rg2.Output | Should Match '\.gitconfig já atualizado'
     }
     It 'Docker sem AutoStart' {
         (Read-WsJson (Join-Path $h 'AppData\Roaming\Docker\settings-store.json')).AutoStart | Should Be $false

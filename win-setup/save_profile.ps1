@@ -206,9 +206,17 @@ Save-File (Join-Path $SourceHome '.config\ahk\nava.ahk') (Join-Path $WinCfg 'ahk
 Write-Step 'Configs de apps'
 $git = Join-Path $SourceHome '.gitconfig'
 if (Test-Path -LiteralPath $git) {
-    # volta o helper do gh para o caminho do Linux, para o arquivo comum continuar valendo lá
-    $g = (Read-TextFile $git).Replace('!gh auth git-credential', '!/usr/bin/gh auth git-credential')
-    Save-Text $g (Join-Path $Common '.gitconfig') '.gitconfig'
+    # As seções de credencial do gh são do Linux (/usr/bin/gh): ficam como estão no repo, mesmo
+    # que o Windows use o gerenciador de credenciais dele. O resto do .gitconfig volta do Windows.
+    $gcommon = Join-Path $Common '.gitconfig'
+    $win = Split-GitGhCredential (Read-TextFile $git)
+    $g = $win.Rest
+    if (Test-Path -LiteralPath $gcommon) {
+        $repo = Split-GitGhCredential (Read-TextFile $gcommon)
+        if ($repo.Gh) { $g = $g + $repo.Newline + $repo.Gh }
+        $g = ($g -replace "`r?`n", $repo.Newline) + $repo.Newline
+    } else { $g = $g + $win.Newline }
+    Save-Text $g $gcommon '.gitconfig'
 }
 $code = Join-Path $SrcAppData 'Code\User'
 foreach ($f in @('settings.json', 'keybindings.json', 'mcp.json')) { Save-File (Join-Path $code $f) (Join-Path $Common "vscode\User\$f") "VS Code $f" -SkipOlder }
