@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Cor fixa no AULA F99 Pro pelo receptor 2.4G (Compx 3554:fa09).
+
+Usa só o comando 0x88 (luz ao vivo, report 0x13), que não grava nada no
+teclado: ao parar, a iluminação normal volta.
+Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular]
+"""
+import argparse
+import glob
+import os
+import select
+import sys
+import termios
+import time
+import tty
+
+REPORT = 0x13
+CMD_LUZ = 0x88
+LEDS = range(113)  # índices 0 a 112, conforme o mapa do AULA F99 no OpenRGB
+
+
+def achar_receptor():
+    for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        with open(f"{d}/device/uevent") as f:
+            if "HID_ID=0003:00003554:0000FA09" not in f.read():
+                continue
+        with open(f"{d}/device/report_descriptor", "rb") as f:
+            # usage page 0xFF02, report 0x13
+            if f.read().startswith(bytes.fromhex("0602ff0902a1018513")):
+                return "/dev/" + os.path.basename(d)
+    return None
+
+
+def pacotes(rgb):
+    dados = bytes([*rgb, len(LEDS), *LEDS])
+    partes = [dados[i:i + 14] for i in range(0, len(dados), 14)]
+    saida = []
+    for i, parte in enumerate(partes):
+        p = bytes([REPORT, CMD_LUZ, len(partes), i, 0x10 + len(parte)]) + parte.ljust(14, b"\0")
+        saida.append(p + bytes([sum(p) & 0xFF]))
+    return saida
+
+
+def enviar(f, rgb):
+    for p in pacotes(rgb):
+        f.write(p)
+        time.sleep(0.016)
+
+
+def ajustar(f, rgb):
+    """Ajuste ao vivo: r/g/b diminuem, R/G/B aumentam, q termina."""
+    cor = list(rgb)
+    print("r/g/b diminui, R/G/B (com Shift) aumenta, q termina")
+    fd = sys.stdin.fileno()
+    antes = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        while True:
+            print(f"\rcor: {bytes(cor).hex()} ", end="", flush=True)
+            enviar(f, cor)
+            if not select.select([fd], [], [], 0.8)[0]:
+                continue
+            for t in os.read(fd, 64).decode(errors="ignore"):
+                if t == "q":
+                    return
+                if t.lower() in "rgb":
+                    i = "rgb".index(t.lower())
+                    cor[i] = max(0, min(255, cor[i] + (8 if t.isupper() else -8)))
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, antes)
+        print(f"\ncor final: {bytes(cor).hex()}")
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("cor", nargs="?", default="ffffff")
+    a.add_argument("--segundos", type=float)
+    a.add_argument("--ajustar", action="store_true")
+    a.add_argument("--simular", action="store_true")
+    o = a.parse_args()
+    rgb = bytes.fromhex(o.cor.lstrip("#"))
+    if len(rgb) != 3:
+        a.error("cor deve ser RRGGBB")
+    no = achar_receptor()
+    if o.simular:
+        print(no)
+        for p in pacotes(rgb):
+            print(len(p), p.hex(" "))
+        return
+    if no is None:
+        sys.exit("receptor do teclado não encontrado")
+    fim = time.monotonic() + o.segundos if o.segundos else float("inf")
+    with open(no, "wb", buffering=0) as f:
+        if o.ajustar:
+            ajustar(f, rgb)
+            return
+        while time.monotonic() < fim:
+            enviar(f, rgb)
+            time.sleep(0.8)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

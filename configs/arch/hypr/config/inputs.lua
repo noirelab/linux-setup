@@ -13,11 +13,18 @@ hl.config({
     -- },
 })
 
--- Teclado USB físico ANSI (sem a tecla extra do ABNT2)
-hl.device({
-    name = "semico-usb-keyboard",
-    kb_layout = "bransi",
-})
+-- Teclados físicos ANSI (sem a tecla extra do ABNT2): layout em ~/.config/xkb/symbols/bransi
+for _, name in ipairs({
+    "semico-usb-keyboard",
+    -- AULA F99 Pro pelo receptor 2.4G
+    "compx-2.4g-wireless-receiver",
+    "compx-2.4g-wireless-receiver-keyboard",
+}) do
+    hl.device({
+        name = name,
+        kb_layout = "bransi",
+    })
+end
 
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 3, direction = "down",       action = "close" })

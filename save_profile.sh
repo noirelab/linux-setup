@@ -162,6 +162,8 @@ if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ]; then
     sync ~/.config/dunst    "$CFG/arch/dunst"    && echo "    - Dunst saved."
     sync ~/.config/gtk-3.0  "$CFG/arch/gtk-3.0"  && echo "    - GTK config saved."
     sync ~/.config/uwsm     "$CFG/arch/uwsm"     && echo "    - UWSM env saved."
+    sync ~/.config/xkb      "$CFG/arch/xkb"      && echo "    - XKB layouts saved."
+    [ -f /etc/systemd/system/teclado-cor.service ] && mkdir -p "$CFG/arch/teclado-cor" && cp /etc/systemd/system/teclado-cor.service "$CFG/arch/teclado-cor/" && echo "    - Keyboard backlight unit saved."
 
     if [ -d /usr/share/sddm/themes/custom ]; then
         mkdir -p "$CFG/arch/sddm"

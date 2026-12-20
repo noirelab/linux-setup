@@ -547,7 +547,9 @@ if [ "$DISTRO" == "arch" ]; then
         gsettings set org.nemo.window-state start-with-menu-bar false 2>/dev/null || true
 
         # Copy Configs
-        mkdir -p ~/.config/hypr ~/.config/noctalia ~/.config/rofi ~/.config/dunst ~/.config/walker
+        mkdir -p ~/.config/hypr ~/.config/noctalia ~/.config/rofi ~/.config/dunst ~/.config/walker ~/.config/xkb
+        # xkb first: hypr/config/inputs.lua uses the custom "bransi" layout
+        cp -r "$SCRIPT_DIR/configs/arch/xkb/"*      ~/.config/xkb/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/hypr/"*     ~/.config/hypr/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/noctalia/"* ~/.config/noctalia/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/rofi/"*     ~/.config/rofi/ 2>/dev/null
@@ -575,6 +577,20 @@ if [ "$DISTRO" == "arch" ]; then
             # ydotool: mouse e teclado do `cu` (computer use para agentes, docs/computer-use.md)
             systemctl --user enable --now ydotool.service 2>/dev/null
             echo "    - systemd user units deployed (ydotool enabled). Enable others with: systemctl --user enable --now <unit>"
+        fi
+    fi
+
+    # AULA F99 Pro: fixed white backlight through the 2.4G receiver. System unit
+    # because the hidraw node is root-only; it runs a root-owned copy of the script.
+    if confirm "Install keyboard backlight service (AULA F99 Pro, 2.4G receiver)?"; then
+        if sudo install -m 755 "$SCRIPT_DIR/configs/common/scripts/teclado-cor" /usr/local/bin/teclado-cor \
+            && sudo install -m 644 "$SCRIPT_DIR/configs/arch/teclado-cor/teclado-cor.service" /etc/systemd/system/teclado-cor.service \
+            && sudo systemctl daemon-reload \
+            && sudo systemctl enable teclado-cor.service \
+            && sudo systemctl restart teclado-cor.service; then
+            echo "    - teclado-cor enabled. Stop it before tuning: sudo teclado-cor 3fffa7 --ajustar"
+        else
+            echo -e "${YELLOW}    - teclado-cor: install failed, see the output above.${NC}"
         fi
     fi
 
