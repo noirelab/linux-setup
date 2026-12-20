@@ -81,7 +81,7 @@ Funciona no Windows PowerShell 5.1 e no PowerShell 7. Os `.ps1` são UTF-8 com B
 | 5 | `claude` | Claude Code, ~/.agents, skills, hooks, plugins, Antigravity, gstack | Igual, com `settings.json` próprio do Windows (hooks em PowerShell), links por hardlink/junction e o `config.toml` do Codex |
 | 6 | (claude-preview / claude-hop) | clona e instala | Não portados (dependem do kitty) |
 | 7 | `dev` | Docker + NVIDIA toolkit, Miniconda, wait-online, paccache | Docker Desktop sem autostart, WSL2, Miniconda3 em `~\miniconda3` sem `conda init` |
-| — | `otimizacoes` | (espalhado: paccache, wait-online, conda lazy) | Tema escuro, transparência, cor de destaque Obsidiana, Explorer, busca sem web, sem anúncios, mouse sem aceleração, teclado rápido, Alto desempenho, Sensor de Armazenamento semanal, limpeza semanal agendada, apps de inicialização, papel de parede e tela de bloqueio |
+| — | `otimizacoes` | (espalhado: paccache, wait-online, conda lazy) | Tema escuro, transparência, cor de destaque Obsidiana, Explorer, busca sem web, sem anúncios, mouse sem aceleração, foco segue o mouse, teclado rápido, Alto desempenho, Sensor de Armazenamento semanal, limpeza semanal agendada, apps de inicialização, papel de parede e tela de bloqueio |
 | 8 | `desktop` | Hyprland + Noctalia + Walker + OpenLogi | GlazeWM + AutoHotkey v2, inicialização automática, atalhos nativos liberados, Print = recorte, teclado ABNT2 com a tecla do `/` do bransi |
 | 9 | (systemd user units) | chico, awww, ydotool... | Não portados (veja abaixo); a única tarefa agendada é a limpeza semanal |
 | 10 | `bloqueio` | Hyprlock + Hypridle | Proteção de tela com senha aos 5 min, monitor desliga aos 5,5 min |

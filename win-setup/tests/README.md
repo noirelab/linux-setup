@@ -122,6 +122,7 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
 - Search: `BingSearchEnabled=0`, `SearchboxTaskbarMode=0`; política `DisableSearchBoxSuggestions=1` via fila de admin se faltar.
 - ContentDeliveryManager: 14 valores = 0; AdvertisingInfo `Enabled=0`.
 - Mouse: `MouseSpeed/MouseThreshold1/MouseThreshold2 = "0"` + SPI_SETMOUSE; teclado `KeyboardDelay=1`, `KeyboardSpeed=31`.
+- Foco segue o mouse: SPI_SETACTIVEWINDOWTRACKING ligado, SPI_SETACTIVEWNDTRKZORDER desligado (não sobe a janela) e atraso 0 (SPI_SETACTIVEWNDTRKTIMEOUT). Pulado no home falso e no `-DryRun`.
 - powercfg: plano 8c5e7fda-... ativo (duplica se não existir; admin se o setactive falhar).
 - StorageSense StoragePolicy: `01=1`, `2048=7`, `04=1`, `08=1`, `256=30`, `32=0`, `512=0`.
 - Tarefa agendada "win-setup limpeza semanal" (domingo 12:00, usuário atual, sem elevação).

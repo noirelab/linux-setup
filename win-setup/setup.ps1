@@ -150,6 +150,8 @@ public static class WSNative {
     public static extern bool SystemParametersInfoStr(uint action, uint param, string vparam, uint winIni);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
     public static extern bool SystemParametersInfoInts(uint action, uint param, int[] vparam, uint winIni);
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    public static extern bool SystemParametersInfoPtr(uint action, uint param, IntPtr vparam, uint winIni);
 }
 '@
 }
@@ -850,6 +852,13 @@ function Invoke-SectionOtimizacoes {
     Invoke-SystemAction 'aplicar mouse sem aceleração agora (SPI_SETMOUSE)' {
         Initialize-Native
         [void][WSNative]::SystemParametersInfoInts(4, 0, [int[]](0, 0, 0), 3)
+    } | Out-Null
+    Write-Step 'Foco segue o mouse (janela sob o cursor fica ativa, sem subir para frente e sem atraso)'
+    Invoke-SystemAction 'ativar foco ao passar o mouse (SPI_SETACTIVEWINDOWTRACKING)' {
+        Initialize-Native
+        [void][WSNative]::SystemParametersInfoPtr(0x1001, 0, [IntPtr]1, 3)  # ativa
+        [void][WSNative]::SystemParametersInfoPtr(0x100D, 0, [IntPtr]0, 3)  # não traz a janela para frente
+        [void][WSNative]::SystemParametersInfoPtr(0x2003, 0, [IntPtr]0, 3)  # atraso 0 ms
     } | Out-Null
     Set-RegValue 'HKCU:\Control Panel\Keyboard' 'KeyboardDelay' '1' 'String'
     Set-RegValue 'HKCU:\Control Panel\Keyboard' 'KeyboardSpeed' '31' 'String'
