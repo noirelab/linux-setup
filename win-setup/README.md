@@ -238,6 +238,7 @@ monitor 2 = 4..6, monitor 3 = 7..9. Os monitores contam da esquerda para a direi
 |---|---|---|---|
 | `Super+Space` | `Win+Space` | Launcher (PowerToys Run em Alt+Space) | AHK |
 | `Super+.` | `Win+.` | Emojis | nativo |
+| `Super+Shift+S` | `Win+Shift+S` | Recorte de tela (o `S` está em `DisabledHotkeys`, então o nativo não dispara) | AHK |
 | `Super+Tab` | `Win+Tab` | Alternador de janelas | nativo |
 | `Super+V` | `Win+V` | Histórico da área de transferência | nativo |
 | `Super+A` | `Win+N` | Notificações | nativo |
@@ -355,6 +356,7 @@ win-setup/
 ├── setup.ps1                 # instalador (seções s/n, -All, -Sections, -DryRun, -TargetHome)
 ├── save_profile.ps1          # copia as configs vivas de volta para o repo
 ├── fix-bluetooth-audio.ps1   # reconecta a JBL Go 5 e define a saída de áudio
+├── periph-battery/           # widget Rust: bateria do mouse e do teclado na taskbar (ver o README dele)
 ├── lib/common.ps1            # log, prompts, dry-run, links, registro, winget, robocopy
 ├── tests/                    # run-tests.ps1 + *.Tests.ps1 (Pester) e README com o que cada seção faz
 └── configs/windows/          # só o que muda no Windows (o resto vem de configs/common)

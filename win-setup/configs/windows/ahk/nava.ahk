@@ -29,6 +29,8 @@ GlazeHelper(args) {
 ; Super+L (bloquear), Super+Tab (alternador) e Super+A (configurações rápidas) também.
 ; Super+Shift+W: painel de papel de parede
 #+w::Run "ms-settings:personalization-background"
+; Super+Shift+S: recorte de tela (o S está em DisabledHotkeys, então o atalho nativo não dispara)
+#+s::Run "ms-screenclip:?source=hotkey"
 ; Super+Alt+C: painel de sessão (desligar/reiniciar/sair)
 #!c::ComObject("Shell.Application").ShutdownWindows()
 ; Super+Shift+D: mostrar área de trabalho (show-desktop.sh)
