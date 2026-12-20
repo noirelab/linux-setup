@@ -85,3 +85,34 @@ Describe 'claude-notify.ps1' {
         $out.Trim() | Should Be '{}'
     }
 }
+
+Describe 'Install-App com instalação de verdade (winget falso)' {
+    # O home falso pula o winget, então este caminho só é exercitado aqui.
+    $probe = Join-Path (New-WsTempDir 'install-app') 'probe.ps1'
+    $code = @'
+param([string]$Common, [string]$Json)
+. $Common
+function winget {
+    if ($args[0] -eq 'export') { [IO.File]::WriteAllText($args[2], $Json); $global:LASTEXITCODE = 0 }
+    elseif ($args[0] -eq 'list') { $global:LASTEXITCODE = 1 }
+    else { $global:LASTEXITCODE = 0 }
+}
+$a = Install-App -Id 'Teste.Um' -Name 'Um'
+$b = Install-App -Id 'Teste.Dois' -Name 'Dois'
+$c = Test-WingetInstalled 'teste.um'
+"RESULTADO $a $b $c"
+'@
+    [IO.File]::WriteAllText($probe, $code, (New-Object System.Text.UTF8Encoding $true))
+    $common = Join-Path $WsWinRoot 'lib\common.ps1'
+
+    foreach ($case in @(
+            @{ Nome = 'vários pacotes já instalados'; Json = "{'Sources':[{'Packages':[{'PackageIdentifier':'A.A'},{'PackageIdentifier':'B.B'}]}]}" },
+            @{ Nome = 'um pacote já instalado'; Json = "{'Sources':[{'Packages':[{'PackageIdentifier':'A.A'}]}]}" },
+            @{ Nome = 'nenhum pacote instalado'; Json = "{'Sources':[]}" })) {
+        It "instala dois apps seguidos e lembra deles: $($case.Nome)" {
+            $r = Invoke-WsScript -Script $probe -Arguments @('-Common', $common, '-Json', $case.Json)
+            $r.Output | Should Match 'RESULTADO True True True'
+            $r.Output | Should Not Match 'tamanho fixo|fixed size|Exception|Exceção'
+        }
+    }
+}

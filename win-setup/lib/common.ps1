@@ -400,7 +400,7 @@ function Remove-RegValue {
 
 function Get-WingetInstalledIds {
     # Um único `winget export` (só leitura) em vez de um `winget list` por pacote.
-    if ($null -ne $script:WS.WingetCache) { return $script:WS.WingetCache }
+    if ($null -ne $script:WS.WingetCache) { return , $script:WS.WingetCache }
     $set = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     if (Test-Cmd 'winget') {
         $tmp = Join-Path $env:TEMP ('win-setup-winget-{0}.json' -f [guid]::NewGuid().ToString('N'))
@@ -413,7 +413,8 @@ function Get-WingetInstalledIds {
         } catch { } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; $global:LASTEXITCODE = 0 }
     }
     $script:WS.WingetCache = $set
-    return $set
+    # a vírgula impede o PowerShell de desmontar o HashSet num array de tamanho fixo
+    return , $set
 }
 
 function Test-WingetInstalled {
