@@ -74,6 +74,15 @@ KillClicked() {
     }
 }
 
+; ---------------------------------------------------------------- teclado (configs/arch/xkb/symbols/bransi)
+; ABNT2 num teclado físico ANSI, que não tem a tecla do / ? ao lado do Shift direito.
+; A tecla à direita do ponto (scancode 035, ; e : no ABNT2) digita / e ?; com AltGr, ; e :
+SC035::SendText "/"
++SC035::SendText "?"
+^SC035::Send "^{vkC1}"
+<^>!SC035::SendText ";"
+<^>!+SC035::SendText ":"
+
 ; ---------------------------------------------------------------- mouse (Super+LMB/RMB, Super+Scroll)
 ; Super+botão esquerdo: arrastar janela
 #LButton:: {

@@ -156,6 +156,13 @@ Describe 'AutoHotkey nava.ahk' {
         $valid = 'focus-rel', 'move-rel', 'focus-step', 'move-step', 'focus-empty', 'move-mon', 'move-mon-step'
         foreach ($m in [regex]::Matches($t, 'GlazeHelper\("([a-z-]+)')) { $valid -contains $m.Groups[1].Value | Should Be $true }
     }
+    It 'faz a tecla do / do bransi (scancode 035: / ?, AltGr ; :)' {
+        $t = [IO.File]::ReadAllText((Join-Path $WsWinCfg 'ahk\nava.ahk'))
+        $t | Should Match '(?m)^SC035::SendText "/"'
+        $t | Should Match '(?m)^\+SC035::SendText "\?"'
+        $t | Should Match '(?m)^<\^>!SC035::SendText ";"'
+        $t | Should Match '(?m)^<\^>!\+SC035::SendText ":"'
+    }
 }
 
 Describe 'Auditoria do -DryRun (AST)' {

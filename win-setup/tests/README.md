@@ -135,7 +135,8 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
 - `APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\GlazeWM.lnk` (`glazewm.exe start`),
   `nava-ahk.lnk` (`AutoHotkey64.exe "<~>\.config\ahk\nava.ahk"`), `OpenDeck.lnk --hide` se o OpenDeck existir.
 - `DisabledHotkeys=CDFGJMPQSTWZ`, `PrintScreenKeyForSnippingEnabled=1`.
-- Idioma pt-BR ganha o layout `0416:00020409` (US-Internacional) sem perder o `0416:00000416`.
+- Todos os idiomas ficam só com o layout ABNT2 (`<idioma>:00000416`), e o padrão é `0416:00000416`.
+- `nava.ahk` remapeia o scancode 035 para `/` `?` (AltGr: `;` `:`), como o xkb `bransi`.
 - Checagem do AHK sem rodar: `AutoHotkey64.exe /ErrorStdOut /iLib <saída> nava.ahk` (código 0; o `/iLib` existe em todo v2, o `/Validate` só nas versões novas).
 
 ### bloqueio

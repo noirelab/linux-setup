@@ -962,23 +962,32 @@ function Invoke-SectionDesktop {
     Set-RegValue 'HKCU:\Control Panel\Keyboard' 'PrintScreenKeyForSnippingEnabled' 1
     Write-Info 'Super+Space -> PowerToys Run (deixe o atalho do PowerToys Run em Alt+Space e desligue o atalho Win+Alt+Space da Command Palette, que é o flutuar do GlazeWM).'
 
-    Write-Step 'Teclado: pt-BR ABNT2 + US-Internacional (aproximação do layout bransi para teclados ANSI)'
+    # bransi = ABNT2 num teclado físico ANSI: o layout do Windows é o ABNT2 em todos os idiomas
+    # (nenhum layout americano para a troca por janela cair nele) e o nava.ahk faz a tecla do /
+    Write-Step 'Teclado: só o pt-BR ABNT2 (layout bransi; a tecla do / fica no nava.ahk)'
     $need = $false
     try {
         $langs = Get-WinUserLanguageList
-        $pt = $langs | Where-Object { $_.LanguageTag -eq 'pt-BR' } | Select-Object -First 1
-        if (-not $pt -or ($pt.InputMethodTips -notcontains '0416:00020409')) { $need = $true }
+        if (-not ($langs | Where-Object { $_.LanguageTag -eq 'pt-BR' })) { $need = $true }
+        foreach ($lang in $langs) {
+            if (@($lang.InputMethodTips | Where-Object { $_ -notlike '*:00000416' }).Count -gt 0) { $need = $true }
+        }
+        if ((Get-WinDefaultInputMethodOverride).InputMethodTip -ne '0416:00000416') { $need = $true }
     } catch { $need = $true }
     if ($need) {
-        Invoke-SystemAction 'adicionar o layout Estados Unidos-Internacional ao idioma pt-BR' {
+        Invoke-SystemAction 'deixar só o layout ABNT2 em todos os idiomas' {
             $l = Get-WinUserLanguageList
-            $p = $l | Where-Object { $_.LanguageTag -eq 'pt-BR' } | Select-Object -First 1
-            if (-not $p) { $l.Add('pt-BR'); $p = $l | Where-Object { $_.LanguageTag -eq 'pt-BR' } | Select-Object -First 1 }
-            if ($p.InputMethodTips -notcontains '0416:00000416') { $p.InputMethodTips.Add('0416:00000416') }
-            $p.InputMethodTips.Add('0416:00020409')
+            if (-not ($l | Where-Object { $_.LanguageTag -eq 'pt-BR' })) { $l.Add('pt-BR') }
+            foreach ($lang in $l) {
+                $prefix = (@($lang.InputMethodTips)[0] -split ':')[0]
+                if ($lang.LanguageTag -eq 'pt-BR' -or -not $prefix) { $prefix = '0416' }
+                $lang.InputMethodTips.Clear()
+                $lang.InputMethodTips.Add("${prefix}:00000416")
+            }
             Set-WinUserLanguageList $l -Force
+            Set-WinDefaultInputMethodOverride -InputTip '0416:00000416'
         } | Out-Null
-    } else { Write-Info 'Layout US-Internacional já presente.' }
+    } else { Write-Info 'Teclado já só com o ABNT2.' }
     Write-Info 'Para ligar agora: abra o atalho GlazeWM e o nava-ahk na pasta Inicializar (ou faça logoff).'
 }
 
