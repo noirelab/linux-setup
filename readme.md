@@ -2,6 +2,26 @@
 
 Cross-distro bootstrap for fresh Linux installs — interactive script that sets up your terminal, desktop, apps, and dev tools. Maintains config parity between machines via a backup script.
 
+## Windows
+
+The same setup for Windows 11 lives in [`win-setup/`](win-setup/README.md): a PowerShell
+installer (`win-setup/setup.ps1`) with the same sections, apps, shortcuts (GlazeWM +
+AutoHotkey in place of Hyprland), terminal theme, PowerShell profile (port of `.bashrc`/fish)
+and Claude Code restore, plus the Windows optimizations. It reuses `configs/common` and keeps
+Windows-only files in `win-setup/configs/windows`. Docs in Portuguese.
+
+```powershell
+cd win-setup
+powershell -ExecutionPolicy Bypass -File .\setup.ps1          # interactive
+.\setup.ps1 -All -DryRun                                       # preview everything
+.\save_profile.ps1                                             # live Windows configs -> repo
+.\tests\run-tests.ps1                                          # test suite (fake homes, no system changes)
+```
+
+On Windows, `save_profile.ps1` only adds/updates files in `configs/common` (never deletes
+there, and never overwrites a repo file that is newer), so a fresh Windows home cannot wipe
+Linux-only content; it lists what exists only in the repo.
+
 ## Quick Start
 
 **From a pen drive (fresh install, no internet cloning needed):**

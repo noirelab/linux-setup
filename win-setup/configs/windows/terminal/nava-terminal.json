@@ -1,0 +1,80 @@
+{
+  "_comment": "Mesclado no settings.json do Windows Terminal pelo setup.ps1 (secao terminal). Equivalente ao kitty.conf + themes/noctalia.conf: fundo 62% com blur (acrylic), padding 25, scrollback 20000, focus follows mouse. 'Nava Azul' = palette Obsidiana (desktop), 'Nava Brasa' = kitty/themes/noctalia.conf (notebook). Paineis no lugar do tmux.",
+  "globals": {
+    "focusFollowMouse": true,
+    "copyFormatting": "none"
+  },
+  "profileDefaults": {
+    "colorScheme": "Nava Azul",
+    "opacity": 62,
+    "useAcrylic": true,
+    "padding": "25",
+    "historySize": 20000,
+    "cursorShape": "bar",
+    "font": {
+      "face": "JetBrainsMono Nerd Font",
+      "size": 11
+    }
+  },
+  "schemes": [
+    {
+      "name": "Nava Azul",
+      "background": "#070707",
+      "foreground": "#E4E4E7",
+      "cursorColor": "#8FA8F5",
+      "selectionBackground": "#27335C",
+      "black": "#19191B",
+      "red": "#E5656D",
+      "green": "#B5D3A8",
+      "yellow": "#F3C9A0",
+      "blue": "#7F9CFF",
+      "purple": "#B9A7C9",
+      "cyan": "#9FD8D8",
+      "white": "#C7C7CD",
+      "brightBlack": "#52525A",
+      "brightRed": "#F28C92",
+      "brightGreen": "#C9E0BF",
+      "brightYellow": "#F7D8B8",
+      "brightBlue": "#A3B7FF",
+      "brightPurple": "#D0C3DC",
+      "brightCyan": "#B8E4E4",
+      "brightWhite": "#F4F4F5"
+    },
+    {
+      "name": "Nava Brasa",
+      "background": "#070707",
+      "foreground": "#E4E4E7",
+      "cursorColor": "#FF4D57",
+      "selectionBackground": "#4D1A20",
+      "black": "#19191B",
+      "red": "#E5656D",
+      "green": "#B5D3A8",
+      "yellow": "#F3C9A0",
+      "blue": "#FF4D57",
+      "purple": "#B9A7C9",
+      "cyan": "#9FD8D8",
+      "white": "#C7C7CD",
+      "brightBlack": "#52525A",
+      "brightRed": "#F28C92",
+      "brightGreen": "#C9E0BF",
+      "brightYellow": "#F7D8B8",
+      "brightBlue": "#FF7078",
+      "brightPurple": "#D0C3DC",
+      "brightCyan": "#B8E4E4",
+      "brightWhite": "#F4F4F5"
+    }
+  ],
+  "actions": [
+    { "id": "User.nava.splitRight", "keys": "alt+shift+plus",  "command": { "action": "splitPane", "split": "right" } },
+    { "id": "User.nava.splitDown",  "keys": "alt+shift+minus", "command": { "action": "splitPane", "split": "down" } },
+    { "id": "User.nava.focusLeft",  "keys": "alt+left",  "command": { "action": "moveFocus", "direction": "left" } },
+    { "id": "User.nava.focusRight", "keys": "alt+right", "command": { "action": "moveFocus", "direction": "right" } },
+    { "id": "User.nava.focusUp",    "keys": "alt+up",    "command": { "action": "moveFocus", "direction": "up" } },
+    { "id": "User.nava.focusDown",  "keys": "alt+down",  "command": { "action": "moveFocus", "direction": "down" } },
+    { "id": "User.nava.zoomPane",   "keys": "alt+z",     "command": { "action": "togglePaneZoom" } },
+    { "id": "User.nava.closePane",  "keys": "alt+shift+x", "command": { "action": "closePane" } },
+    { "id": "User.nava.copy",       "keys": "ctrl+shift+c", "command": { "action": "copy", "singleLine": false } },
+    { "id": "User.nava.paste",      "keys": "ctrl+shift+v", "command": "paste" },
+    { "id": "User.nava.find",       "keys": "ctrl+shift+f", "command": "find" }
+  ]
+}

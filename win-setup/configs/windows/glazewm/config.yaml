@@ -1,0 +1,243 @@
+# GlazeWM v3 - porta de configs/arch/hypr/config/{binds,decorations,variables}.lua
+# Instalado em %USERPROFILE%\.glzr\glazewm\config.yaml pelo setup.ps1 (seção desktop).
+# lwin = Super. Teclas de pontuação usam os nomes do GlazeWM (sem caractere literal):
+# oem_question = /, oem_plus = =, oem_minus = - (layout US/US-Internacional).
+# Combinações que o próprio Windows usa (Win+E, Win+D, Win+S...) são
+# liberadas pelo setup via DisabledHotkeys; Win+L (bloquear) não pode ser trocado,
+# e já faz o mesmo que no Hyprland.
+# Binds que o GlazeWM não faz (mouse, launcher, color picker, energia, kill) ficam
+# no AutoHotkey: configs/windows/ahk/nava.ahk.
+#
+# Workspaces por monitor (NUM_WPM = 3): monitor 0 = 1..3, monitor 1 = 4..6, monitor 2 = 7..9.
+# Os binds relativos ao monitor (Super+Ctrl+N etc.) usam scripts/glaze-ws.ps1.
+
+general:
+  startup_commands: []
+  shutdown_commands: []
+  config_reload_commands: []
+  # Hyprland segue o mouse; no Windows isso atrapalha menus e pop-ups, então fica desligado.
+  focus_follows_cursor: false
+  toggle_workspace_on_refocus: false
+  cursor_jump:
+    enabled: true
+    trigger: 'monitor_focus'
+  hide_method: 'cloak'
+  show_all_in_taskbar: false
+
+# decorations.lua: gaps_in = 5 (por janela, 10 entre duas), gaps_out = 12
+gaps:
+  scale_with_dpi: true
+  inner_gap: '10px'
+  outer_gap:
+    top: '12px'
+    right: '12px'
+    bottom: '12px'
+    left: '12px'
+
+# theme.lua: borda branca na janela focada; as outras com uma linha discreta (mOutline)
+window_effects:
+  focused_window:
+    border:
+      enabled: true
+      color: '#ffffff'
+    hide_title_bar:
+      enabled: false
+    corner_style:
+      enabled: true
+      style: 'rounded'
+    transparency:
+      enabled: false
+      opacity: '95%'
+  other_windows:
+    border:
+      enabled: true
+      color: '#3a3a3f'
+    hide_title_bar:
+      enabled: false
+    corner_style:
+      enabled: true
+      style: 'rounded'
+    transparency:
+      enabled: false
+      opacity: '95%'
+
+window_behavior:
+  initial_state: 'tiling'
+  state_defaults:
+    floating:
+      centered: true
+      shown_on_top: false
+    fullscreen:
+      maximized: false
+      shown_on_top: false
+
+workspaces:
+  - name: '1'
+    display_name: '1'
+    bind_to_monitor: 0
+  - name: '2'
+    display_name: '2'
+    bind_to_monitor: 0
+  - name: '3'
+    display_name: '3'
+    bind_to_monitor: 0
+  - name: '4'
+    display_name: '1'
+    bind_to_monitor: 1
+  - name: '5'
+    display_name: '2'
+    bind_to_monitor: 1
+  - name: '6'
+    display_name: '3'
+    bind_to_monitor: 1
+  - name: '7'
+    display_name: '1'
+    bind_to_monitor: 2
+  - name: '8'
+    display_name: '2'
+    bind_to_monitor: 2
+  - name: '9'
+    display_name: '3'
+    bind_to_monitor: 2
+
+window_rules:
+  - commands: ['ignore']
+    match:
+      - window_process: { equals: 'zebar' }
+      - window_title: { regex: '[Pp]icture.in.[Pp]icture' }
+        window_class: { regex: 'Chrome_WidgetWin_1|MozillaDialogClass' }
+      - window_process: { equals: 'PowerToys' }
+        window_class: { regex: 'HwndWrapper\[PowerToys\.PowerAccent.*?\]' }
+      - window_title: { equals: 'Command Palette' }
+        window_class: { equals: 'WinUIDesktopWin32WindowClass' }
+      - window_process: { equals: 'PowerToys' }
+        window_title: { regex: '.*? - Peek' }
+      - window_process: { equals: 'PowerToys.PowerLauncher' }
+      - window_process: { equals: 'PowerToys.ColorPickerUI' }
+      - window_process: { equals: 'AutoHotkey64' }
+  # Calculadora e diálogos de cópia abrem flutuando (como as window rules do Hyprland)
+  - commands: ['set-floating --centered']
+    match:
+      - window_title: { regex: '^(Calculadora|Calculator)$' }
+      - window_class: { equals: 'OperationStatusWindow' }
+
+binding_modes:
+  - name: 'resize'
+    keybindings:
+      - commands: ['resize --width -2%']
+        bindings: ['left']
+      - commands: ['resize --width +2%']
+        bindings: ['right']
+      - commands: ['resize --height +2%']
+        bindings: ['up']
+      - commands: ['resize --height -2%']
+        bindings: ['down']
+      - commands: ['wm-disable-binding-mode --name resize']
+        bindings: ['escape', 'enter']
+
+keybindings:
+  # ---------------------------------------------------------------- LAUNCHER
+  - commands: ['shell-exec wt.exe']
+    bindings: ['lwin+enter']
+  - commands: ['shell-exec explorer.exe']
+    bindings: ['lwin+e']
+  - commands: ['shell-exec notepad.exe']
+    bindings: ['lwin+t']
+  - commands: ['shell-exec calc.exe']
+    bindings: ['lwin+c']
+  - commands: ['shell-exec firefox']
+    bindings: ['lwin+w']
+  - commands: ['shell-exec firefox https://gemini.google.com']
+    bindings: ['lwin+g']
+  - commands: ['shell-exec %APPDATA%/Spotify/Spotify.exe']
+    bindings: ['lwin+s']
+  - commands: ['shell-exec %LOCALAPPDATA%/Discord/Update.exe --processStart Discord.exe']
+    bindings: ['lwin+oem_question']
+  # Ctrl+Shift+Esc: btop no terminal (no lugar do Gerenciador de Tarefas)
+  - commands: ['shell-exec wt.exe btop']
+    bindings: ['control+shift+escape']
+
+  # ---------------------------------------------------------------- JANELAS
+  - commands: ['close']
+    bindings: ['lwin+q']
+  - commands: ['toggle-fullscreen']
+    bindings: ['lwin+f']
+  # Super+D no Hyprland = fullscreen mode 1 (maximizar mantendo a barra)
+  - commands: ['toggle-fullscreen --maximized']
+    bindings: ['lwin+d']
+  - commands: ['toggle-floating --centered']
+    bindings: ['lwin+alt+space']
+  - commands: ['toggle-tiling-direction']
+    bindings: ['lwin+j']
+  - commands: ['toggle-minimized']
+    bindings: ['lwin+m']
+
+  - commands: ['focus --direction left']
+    bindings: ['lwin+left']
+  - commands: ['focus --direction right']
+    bindings: ['lwin+right']
+  - commands: ['focus --direction up']
+    bindings: ['lwin+up']
+  - commands: ['focus --direction down']
+    bindings: ['lwin+down']
+
+  - commands: ['move --direction left']
+    bindings: ['lwin+shift+left']
+  - commands: ['move --direction right']
+    bindings: ['lwin+shift+right']
+  - commands: ['move --direction up']
+    bindings: ['lwin+shift+up']
+  - commands: ['move --direction down']
+    bindings: ['lwin+shift+down']
+
+  # ---------------------------------------------------------------- MONITORES
+  - commands: ['focus --monitor 0']
+    bindings: ['lwin+1']
+  - commands: ['focus --monitor 1']
+    bindings: ['lwin+2']
+  - commands: ['focus --monitor 2']
+    bindings: ['lwin+3']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-mon 1']
+    bindings: ['lwin+shift+1']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-mon 2']
+    bindings: ['lwin+shift+2']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-mon 3']
+    bindings: ['lwin+shift+3']
+
+  # ---------------------------------------------------------------- WORKSPACES (relativos ao monitor)
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 focus-rel 1']
+    bindings: ['lwin+control+1']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 focus-rel 2']
+    bindings: ['lwin+control+2']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 focus-rel 3']
+    bindings: ['lwin+control+3']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-rel 1']
+    bindings: ['lwin+control+shift+1']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-rel 2']
+    bindings: ['lwin+control+shift+2']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-rel 3']
+    bindings: ['lwin+control+shift+3']
+  # m+1 / m-1: próxima/anterior workspace aberta neste monitor
+  - commands: ['focus --next-active-workspace-on-monitor']
+    bindings: ['lwin+control+right']
+  - commands: ['focus --prev-active-workspace-on-monitor']
+    bindings: ['lwin+control+left']
+  # emptym: primeira workspace vazia deste monitor
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 focus-empty']
+    bindings: ['lwin+control+down', 'lwin+shift+oem_plus']
+  # r+1 / r-1: leva a janela para a workspace vizinha deste monitor
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-step next']
+    bindings: ['lwin+control+shift+right']
+  - commands: ['shell-exec --hide-window powershell.exe -NoProfile -ExecutionPolicy Bypass -File %USERPROFILE%/.glzr/glazewm/scripts/glaze-ws.ps1 move-step prev']
+    bindings: ['lwin+control+shift+left']
+
+  # ---------------------------------------------------------------- GLAZEWM (sem equivalente no Hyprland)
+  - commands: ['wm-enable-binding-mode --name resize']
+    bindings: ['lwin+alt+r']
+  - commands: ['wm-reload-config']
+    bindings: ['lwin+shift+r']
+  # pausa todos os binds (para usar os atalhos nativos do Windows); de novo para voltar
+  - commands: ['wm-toggle-pause']
+    bindings: ['lwin+alt+p']
+  - commands: ['wm-redraw']
+    bindings: ['lwin+alt+w']

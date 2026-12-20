@@ -1,0 +1,7 @@
+{
+  "notificacao": {
+    "Stop": [
+      { "type": "command", "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"__HOME__/.claude/hooks/claude-notify.ps1\" -Agent agy", "timeout": 10 }
+    ]
+  }
+}

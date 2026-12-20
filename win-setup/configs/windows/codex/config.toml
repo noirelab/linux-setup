@@ -1,0 +1,17 @@
+# Codex no Windows: o mesmo modelo e os mesmos MCP de configs/common/codex/config.toml,
+# sem os projetos com caminho /home/noirelab e sem os hooks do OpenRig (node em ~/.local).
+# O setup.ps1 só copia este arquivo se ~\.codex\config.toml ainda não existir.
+model = "gpt-6.1-sol"
+model_reasoning_effort = "high"
+
+[tui]
+screen_reader_detection_done = true
+
+[features]
+hooks = true
+
+[mcp_servers.exa]
+url = "https://mcp.exa.ai/mcp"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
