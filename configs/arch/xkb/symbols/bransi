@@ -1,9 +1,11 @@
 // Português (Brasil) para teclado físico ANSI, sem a tecla extra do ABNT2.
-// A tecla à direita do ponto digita / e ?; com AltGr, digita ; e :
+// A tecla à direita do ponto digita / e ? (AltGr digita ; e :); Shift direito digita : e ;; ponto no numpad digita .
 default partial alphanumeric_keys
 xkb_symbols "basic" {
     include "br(abnt2)"
     name[Group1]="Portuguese (Brazil, ANSI)";
 
     key <AB10> { [ slash, question, semicolon, colon ] };
+    replace key <RTSH> { [ colon, semicolon ] };
+    include "kpdl(dot)"
 };
