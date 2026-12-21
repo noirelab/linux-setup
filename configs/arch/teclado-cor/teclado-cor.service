@@ -1,9 +1,11 @@
 [Unit]
-Description=Cor fixa e bateria do teclado AULA F99 Pro (receptor 2.4G)
+Description=Bateria e cor opcional do teclado AULA F99 Pro (receptor 2.4G)
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart=/usr/bin/python3 -I /usr/local/bin/teclado-cor 3fffa7 --bateria /run/teclado-cor/battery.json
+# Para voltar ao branco calibrado (3fffa7), descomente a linha abaixo e comente a seguinte:
+# ExecStart=/usr/bin/python3 -I /usr/local/bin/teclado-cor 3fffa7 --bateria /run/teclado-cor/battery.json
+ExecStart=/usr/bin/python3 -I /usr/local/bin/teclado-cor --sem-cor --bateria /run/teclado-cor/battery.json
 # Sai quando o receptor é removido; volta a tentar até ele reaparecer
 Restart=always
 RestartSec=5

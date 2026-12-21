@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Cor fixa no AULA F99 Pro pelo receptor 2.4G (Compx 3554:fa09).
+"""Cor fixa e bateria no AULA F99 Pro pelo receptor 2.4G (Compx 3554:fa09).
 
 Usa só o comando 0x88 (luz ao vivo, report 0x13), que não grava nada no
 teclado: ao parar, a iluminação normal volta. Com --bateria PATH, também
 lê o feature report 0x06 periodicamente e publica JSON de forma atômica.
-Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular] [--bateria PATH]
+Com --sem-cor --bateria PATH, publica só a bateria sem sobrescrever a luz.
+Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular] [--bateria PATH] [--sem-cor]
 """
 import argparse
 import contextlib
+import errno
 import fcntl
 import glob
 import json
+import math
 import os
 import select
 import sys
@@ -50,7 +53,9 @@ def ler_bateria(fd):
     buf[0] = BATERIA_REPORT
     try:
         n = fcntl.ioctl(fd, HIDIOCGFEATURE_8, buf, True)
-    except OSError:
+    except OSError as e:
+        if e.errno in (errno.ENODEV, errno.EBADF):
+            raise
         return None
     if n >= 4 and buf[0] == BATERIA_REPORT and buf[3] <= 100:
         return {"percent": buf[3], "charging": False, "updatedAt": int(time.time())}
@@ -120,15 +125,29 @@ def ajustar(f, rgb):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("cor", nargs="?", default="ffffff")
+    a.add_argument("cor", nargs="?")
     a.add_argument("--segundos", type=float)
     a.add_argument("--ajustar", action="store_true")
     a.add_argument("--simular", action="store_true")
     a.add_argument("--bateria", metavar="PATH", help="Publica JSON de bateria periodicamente em PATH")
+    a.add_argument("--sem-cor", action="store_true", help="Não envia cor; mantém a iluminação própria do teclado")
     o = a.parse_args()
-    rgb = bytes.fromhex(o.cor.lstrip("#"))
-    if len(rgb) != 3:
-        a.error("cor deve ser RRGGBB")
+    if o.sem_cor:
+        if o.cor is not None:
+            a.error("--sem-cor não aceita cor")
+        if o.ajustar or o.simular:
+            a.error("--sem-cor não pode ser usado com --ajustar ou --simular")
+        if not o.bateria:
+            a.error("--sem-cor requer --bateria")
+        rgb = None
+    else:
+        cor_hex = o.cor if o.cor is not None else "ffffff"
+        try:
+            rgb = bytes.fromhex(cor_hex.lstrip("#"))
+        except ValueError:
+            a.error("cor deve ser RRGGBB")
+        if len(rgb) != 3:
+            a.error("cor deve ser RRGGBB")
     no = achar_receptor()
     if o.simular:
         print(no)
@@ -137,22 +156,45 @@ def main():
         return
     if no is None:
         sys.exit("receptor do teclado não encontrado")
-    fim = time.monotonic() + o.segundos if o.segundos else float("inf")
+    fim = time.monotonic() + o.segundos if o.segundos is not None else float("inf")
     prox_bateria = 0.0
-    modo = "r+b" if o.bateria else "wb"
+    if o.sem_cor:
+        modo = "rb"
+    elif o.bateria:
+        modo = "r+b"
+    else:
+        modo = "wb"
     with open(no, modo, buffering=0) as f:
         if o.ajustar:
             ajustar(f, rgb)
             return
-        while time.monotonic() < fim:
-            enviar(f, rgb)
+        poller = None
+        if o.sem_cor:
+            poller = select.poll()
+            poller.register(f.fileno(), 0)
+        while True:
             agora = time.monotonic()
+            if agora >= fim:
+                break
+            if not o.sem_cor:
+                enviar(f, rgb)
+                agora = time.monotonic()
             if o.bateria and agora >= prox_bateria:
                 dados = ler_bateria(f.fileno())
                 if dados is not None:
                     salvar_bateria(o.bateria, dados)
                 prox_bateria = agora + BATERIA_INTERVALO
-            time.sleep(0.8)
+            restante = fim - time.monotonic()
+            if restante <= 0:
+                break
+            if o.sem_cor:
+                espera = min(max(0.0, prox_bateria - time.monotonic()), restante)
+                if espera > 0:
+                    eventos = poller.poll(max(1, math.ceil(espera * 1000)))
+                    if any(ev & (select.POLLERR | select.POLLHUP | select.POLLNVAL) for _, ev in eventos):
+                        sys.exit("receptor do teclado desconectado")
+            else:
+                time.sleep(min(0.8, restante))
 
 
 if __name__ == "__main__":
