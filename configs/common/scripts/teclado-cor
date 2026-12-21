@@ -2,14 +2,19 @@
 """Cor fixa no AULA F99 Pro pelo receptor 2.4G (Compx 3554:fa09).
 
 Usa só o comando 0x88 (luz ao vivo, report 0x13), que não grava nada no
-teclado: ao parar, a iluminação normal volta.
-Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular]
+teclado: ao parar, a iluminação normal volta. Com --bateria PATH, também
+lê o feature report 0x06 periodicamente e publica JSON de forma atômica.
+Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular] [--bateria PATH]
 """
 import argparse
+import contextlib
+import fcntl
 import glob
+import json
 import os
 import select
 import sys
+import tempfile
 import termios
 import time
 import tty
@@ -18,17 +23,59 @@ REPORT = 0x13
 CMD_LUZ = 0x88
 LEDS = range(113)  # índices 0 a 112, conforme o mapa do AULA F99 no OpenRGB
 
+BATERIA_REPORT = 0x06
+BATERIA_LEN = 8
+BATERIA_INTERVALO = 30.0
+# <linux/hidraw.h>: HIDIOCGFEATURE(len) = _IOC(_IOC_WRITE|_IOC_READ, 'H', 0x07, len)
+HIDIOCGFEATURE_8 = (3 << 30) | (BATERIA_LEN << 16) | (ord("H") << 8) | 0x07
+
 
 def achar_receptor():
     for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
-        with open(f"{d}/device/uevent") as f:
-            if "HID_ID=0003:00003554:0000FA09" not in f.read():
-                continue
-        with open(f"{d}/device/report_descriptor", "rb") as f:
-            # usage page 0xFF02, report 0x13
-            if f.read().startswith(bytes.fromhex("0602ff0902a1018513")):
-                return "/dev/" + os.path.basename(d)
+        try:
+            with open(f"{d}/device/uevent") as f:
+                if "HID_ID=0003:00003554:0000FA09" not in f.read().splitlines():
+                    continue
+            with open(f"{d}/device/report_descriptor", "rb") as f:
+                # usage page 0xFF02, report 0x13
+                if f.read().startswith(bytes.fromhex("0602ff0902a1018513")):
+                    return "/dev/" + os.path.basename(d)
+        except OSError:
+            continue
     return None
+
+
+def ler_bateria(fd):
+    buf = bytearray(BATERIA_LEN)
+    buf[0] = BATERIA_REPORT
+    try:
+        n = fcntl.ioctl(fd, HIDIOCGFEATURE_8, buf, True)
+    except OSError:
+        return None
+    if n >= 4 and buf[0] == BATERIA_REPORT and buf[3] <= 100:
+        return {"percent": buf[3], "charging": False, "updatedAt": int(time.time())}
+    return None
+
+
+def salvar_bateria(caminho, dados):
+    pasta = os.path.dirname(caminho) or "."
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="ascii", dir=pasta, prefix=".bat-", delete=False
+        ) as f:
+            tmp = f.name
+            json.dump(dados, f)
+            f.write("\n")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, caminho)
+        tmp = None
+    except OSError as e:
+        print(f"teclado-cor: erro ao salvar bateria em {caminho}: {e}", file=sys.stderr)
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
 
 
 def pacotes(rgb):
@@ -77,6 +124,7 @@ def main():
     a.add_argument("--segundos", type=float)
     a.add_argument("--ajustar", action="store_true")
     a.add_argument("--simular", action="store_true")
+    a.add_argument("--bateria", metavar="PATH", help="Publica JSON de bateria periodicamente em PATH")
     o = a.parse_args()
     rgb = bytes.fromhex(o.cor.lstrip("#"))
     if len(rgb) != 3:
@@ -90,12 +138,20 @@ def main():
     if no is None:
         sys.exit("receptor do teclado não encontrado")
     fim = time.monotonic() + o.segundos if o.segundos else float("inf")
-    with open(no, "wb", buffering=0) as f:
+    prox_bateria = 0.0
+    modo = "r+b" if o.bateria else "wb"
+    with open(no, modo, buffering=0) as f:
         if o.ajustar:
             ajustar(f, rgb)
             return
         while time.monotonic() < fim:
             enviar(f, rgb)
+            agora = time.monotonic()
+            if o.bateria and agora >= prox_bateria:
+                dados = ler_bateria(f.fileno())
+                if dados is not None:
+                    salvar_bateria(o.bateria, dados)
+                prox_bateria = agora + BATERIA_INTERVALO
             time.sleep(0.8)
 
 

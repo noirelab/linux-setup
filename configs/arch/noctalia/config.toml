@@ -33,7 +33,7 @@ padding = 12
 
 [[bar.default.capsule_group]]
 id = "status"
-members = ["volume", "battery", "tray"]
+members = ["volume", "noirelab/periph-battery:status", "tray"]
 fill = "#e6ecff"
 opacity = 0.12
 border = "#ffffff26"
@@ -183,6 +183,9 @@ length = 8
 
 [widget."noirelab/claude-usage:pinned"]
 type = "noirelab/claude-usage:pinned"
+
+[widget."noirelab/periph-battery:status"]
+type = "noirelab/periph-battery:status"
 
 [widget.temp]
 

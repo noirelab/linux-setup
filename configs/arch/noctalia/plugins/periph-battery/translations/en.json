@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "poll_seconds": {
+      "label": "Polling interval (seconds)",
+      "description": "How often to poll peripheral battery levels."
+    },
+    "low_percent": {
+      "label": "Low battery threshold (%)",
+      "description": "At or below this level while discharging, the device highlights in the error color."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "poll_seconds": {
+      "label": "Intervalo de atualização (segundos)",
+      "description": "Com que frequência consultar a bateria dos periféricos."
+    },
+    "low_percent": {
+      "label": "Limite de bateria baixa (%)",
+      "description": "Abaixo ou igual a este valor (descarregando), o periférico fica em cor de alerta."
+    }
+  }
+}

@@ -580,9 +580,9 @@ if [ "$DISTRO" == "arch" ]; then
         fi
     fi
 
-    # AULA F99 Pro: fixed white backlight through the 2.4G receiver. System unit
-    # because the hidraw node is root-only; it runs a root-owned copy of the script.
-    if confirm "Install keyboard backlight service (AULA F99 Pro, 2.4G receiver)?"; then
+    # AULA F99 Pro: fixed white backlight + battery publication (/run/teclado-cor/battery.json)
+    # through the 2.4G receiver. Runs as a hardened root unit so /dev/hidraw stays root-only.
+    if confirm "Install keyboard backlight & battery service (AULA F99 Pro, 2.4G receiver)?"; then
         if sudo install -m 755 "$SCRIPT_DIR/configs/common/scripts/teclado-cor" /usr/local/bin/teclado-cor \
             && sudo install -m 644 "$SCRIPT_DIR/configs/arch/teclado-cor/teclado-cor.service" /etc/systemd/system/teclado-cor.service \
             && sudo systemctl daemon-reload \
