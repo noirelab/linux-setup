@@ -219,7 +219,7 @@ Workspaces are **per monitor** (`NUM_WPM = 3`), monitors are `HDMI-A-1`
 | `Super+Shift+W` | Wallpaper panel |
 | `Super+L` | Lock session |
 | `Super+Alt+C` | Session panel (logout/reboot/poweroff) |
-| `Print` / `Super+Print` | Region / fullscreen screenshot |
+| `Print` / `Super+Shift+S` / `Super+Print` | Region / fullscreen screenshot |
 | Volume, mic, media, brightness keys | Routed through Noctalia |
 
 **Windows**
@@ -240,7 +240,6 @@ Workspaces are **per monitor** (`NUM_WPM = 3`), monitors are `HDMI-A-1`
 | `Super+M` | Minimize (silent → `special:minimized`) |
 | `Super+N` | Show minimized |
 | `Super+Shift+N` | Pull window to current workspace |
-| `Super+Shift+S` | Move window to scratchpad (`special`) |
 
 **Monitors & workspaces**
 

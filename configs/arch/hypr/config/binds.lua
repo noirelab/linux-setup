@@ -94,10 +94,11 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("sh -c 'if powerprofilesctl g
 -------------------
 
 -- Screen Capture
-hl.bind(mainMod .. " + P",     hl.dsp.exec_cmd("hyprpicker -a"))
-hl.bind("Print",               hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh shoot"))
-hl.bind("CONTROL + Print",     hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh choose"))
-hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd(noctCall .. "screenshot-fullscreen"))
+hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("hyprpicker -a"))
+hl.bind("Print",                   hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh shoot"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh shoot"))
+hl.bind("CONTROL + Print",         hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh choose"))
+hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd(noctCall .. "screenshot-fullscreen"))
 
 -- Theming and Wallpaper
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wallpaper"))
@@ -145,5 +146,4 @@ hl.bind(mainMod .. " + CONTROL + mouse_down", hl.dsp.focus({ workspace = "m-1" }
 hl.bind(mainMod .. " + M",              hl.dsp.window.move({ workspace = "special:minimized", silent = true }))
 hl.bind(mainMod .. " + N",              hl.dsp.workspace.toggle_special("minimized"))
 hl.bind(mainMod .. " + SHIFT + N",      hl.dsp.window.move({ workspace = "e+0" }))
-hl.bind(mainMod .. " + SHIFT + S",      hl.dsp.window.move({ workspace = "special" }))
 hl.bind(mainMod .. " + SHIFT + D",      hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/show-desktop.sh"))
