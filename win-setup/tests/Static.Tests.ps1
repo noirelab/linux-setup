@@ -163,6 +163,12 @@ Describe 'AutoHotkey nava.ahk' {
         $t | Should Match '(?m)^<\^>!SC035::SendText ";"'
         $t | Should Match '(?m)^<\^>!\+SC035::SendText ":"'
     }
+    It 'Shift direito e ponto do numpad do bransi (: ; e .)' {
+        $t = [IO.File]::ReadAllText((Join-Path $WsWinCfg 'ahk\nava.ahk'))
+        $t | Should Match '(?m)^RShift::SendText ":"'
+        $t | Should Match '(?m)^<\+RShift::SendText ";"'
+        $t | Should Match '(?m)^NumpadDot::SendText "\."'
+    }
 }
 
 Describe 'Auditoria do -DryRun (AST)' {

@@ -139,7 +139,7 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
   `nava-ahk.lnk` (`AutoHotkey64.exe "<~>\.config\ahk\nava.ahk"`), `OpenDeck.lnk --hide` se o OpenDeck existir.
 - `DisabledHotkeys=CDFGJMPQSTWZ`, `PrintScreenKeyForSnippingEnabled=1`.
 - Todos os idiomas ficam só com o layout ABNT2 (`<idioma>:00000416`), e o padrão é `0416:00000416`.
-- `nava.ahk` remapeia o scancode 035 para `/` `?` (AltGr: `;` `:`), como o xkb `bransi`.
+- `nava.ahk` remapeia o scancode 035 para `/` `?` (AltGr: `;` `:`), o Shift direito para `:` (com Shift esquerdo, `;`) e o `NumpadDot` para `.`, como o xkb `bransi`.
 - Checagem do AHK sem rodar: `AutoHotkey64.exe /ErrorStdOut /iLib <saída> nava.ahk` (código 0; o `/iLib` existe em todo v2, o `/Validate` só nas versões novas).
 
 ### bloqueio

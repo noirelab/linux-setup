@@ -82,7 +82,7 @@ Funciona no Windows PowerShell 5.1 e no PowerShell 7. Os `.ps1` são UTF-8 com B
 | 6 | (claude-preview / claude-hop) | clona e instala | Não portados (dependem do kitty) |
 | 7 | `dev` | Docker + NVIDIA toolkit, Miniconda, wait-online, paccache | Docker Desktop sem autostart, WSL2, Miniconda3 em `~\miniconda3` sem `conda init` |
 | — | `otimizacoes` | (espalhado: paccache, wait-online, conda lazy) | Tema escuro, transparência, cor de destaque Obsidiana, Explorer, busca sem web, sem anúncios, mouse sem aceleração, foco segue o mouse, teclado rápido, Alto desempenho, Sensor de Armazenamento semanal, limpeza semanal agendada, apps de inicialização, papel de parede e tela de bloqueio |
-| 8 | `desktop` | Hyprland + Noctalia + Walker + OpenLogi | GlazeWM + AutoHotkey v2, inicialização automática, atalhos nativos liberados, Print = recorte, teclado ABNT2 com a tecla do `/` do bransi |
+| 8 | `desktop` | Hyprland + Noctalia + Walker + OpenLogi | GlazeWM + AutoHotkey v2, inicialização automática, atalhos nativos liberados, Print = recorte, teclado ABNT2 com as teclas do bransi no AHK |
 | 9 | (systemd user units) | chico, awww, ydotool... | Não portados (veja abaixo); a única tarefa agendada é a limpeza semanal |
 | 10 | `bloqueio` | Hyprlock + Hypridle | Proteção de tela com senha aos 5 min, monitor desliga aos 5,5 min |
 | 11 | `bashrc` | `.bashrc` | `.bashrc` para o Git Bash (zoxide/cargo protegidos) e `.gitconfig` (helper do gh só se `gh auth status` passar; senão o GitHub fica com o gerenciador de credenciais do Windows) |
@@ -173,7 +173,9 @@ Funciona no Windows PowerShell 5.1 e no PowerShell 7. Os `.ps1` são UTF-8 com B
 - Teclado: layout `bransi`, o ABNT2 num teclado físico ANSI (AULA F99 Pro). Todos os idiomas
   ficam só com o ABNT2 (o inglês também, como `0409:00000416`), para a troca de layout por
   janela nunca cair num layout americano. Como o ANSI não tem a tecla do `/` `?` do ABNT2, o
-  `nava.ahk` faz a tecla à direita do ponto digitar `/` e `?`, e com AltGr, `;` e `:`.
+  `nava.ahk` faz a tecla à direita do ponto digitar `/` e `?`, e com AltGr, `;` e `:`. Também
+  como no `bransi`, o Shift direito deixa de ser Shift e digita `:` (com o Shift esquerdo, `;`),
+  e o ponto do teclado numérico digita `.` em vez de `,`.
 
 **bloqueio**: proteção de tela em branco com senha aos 300 s (`ScreenSaverIsSecure`) e
 monitor desligando aos 330 s (`VIDEOIDLE`, AC e bateria). Win+L bloqueia na hora.
@@ -330,7 +332,7 @@ atalho `Win+Alt+Space`, que aqui é o flutuar.
 | `~/.local/bin/claude-notify`, `agy-notify-stop` | `~\.claude\hooks\claude-notify.ps1` (toast) |
 | `ln -s` | symlink (admin/Modo Desenvolvedor), senão hardlink (arquivos) ou junction (pastas) |
 | `mimeapps.list` | Configurações > Aplicativos padrão (manual) |
-| `kb_layout = br` + `bransi` | ABNT2 em todos os idiomas + tecla do `/` no `nava.ahk` |
+| `kb_layout = br` + `bransi` | ABNT2 em todos os idiomas + tecla do `/`, Shift direito e ponto do numpad no `nava.ahk` |
 
 ## O que não foi portado, e por quê
 

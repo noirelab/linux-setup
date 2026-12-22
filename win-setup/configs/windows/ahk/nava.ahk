@@ -84,6 +84,11 @@ SC035::SendText "/"
 ^SC035::Send "^{vkC1}"
 <^>!SC035::SendText ";"
 <^>!+SC035::SendText ":"
+; Shift direito deixa de ser Shift (replace key <RTSH>): sozinho digita :, com o Shift esquerdo digita ;
+RShift::SendText ":"
+<+RShift::SendText ";"
+; Ponto do numpad digita . em vez da , do ABNT2 (kpdl(dot)); com o NumLock desligado segue sendo Del
+NumpadDot::SendText "."
 
 ; ---------------------------------------------------------------- mouse (Super+LMB/RMB, Super+Scroll)
 ; Super+botão esquerdo: arrastar janela
