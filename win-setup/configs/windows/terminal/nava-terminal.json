@@ -76,5 +76,7 @@
     { "id": "User.nava.copy",       "keys": "ctrl+shift+c", "command": { "action": "copy", "singleLine": false } },
     { "id": "User.nava.paste",      "keys": "ctrl+shift+v", "command": "paste" },
     { "id": "User.nava.find",       "keys": "ctrl+shift+f", "command": "find" }
-  ]
+  ],
+  "_unbindComment": "Teclas que o terminal deixa de pegar e repassa ao app, como no kitty/alacritty: Ctrl+V chega ao Claude Code e ao Codex (colar print) e ao PSReadLine (colar texto). Texto no app: Ctrl+Shift+V.",
+  "unbind": [ "ctrl+v" ]
 }

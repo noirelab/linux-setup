@@ -165,6 +165,7 @@ $settings = Join-Path $claude 'settings.json'
 if (Test-Path -LiteralPath $settings) {
     Save-Text (ConvertTo-Placeholder (Read-TextFile $settings)) (Join-Path $WinCfg 'claude\settings.json') 'settings.json (Windows)'
 }
+Save-File (Join-Path $claude 'keybindings.json') (Join-Path $WinCfg 'claude\keybindings.json') 'keybindings.json (Windows)'
 Save-Dir (Join-Path $claude 'hooks') (Join-Path $claudeDst 'hooks') 'hooks' -ExcludeFiles @('claude-notify.ps1')
 Save-File (Join-Path $claude 'hooks\claude-notify.ps1') (Join-Path $WinCfg 'claude\hooks\claude-notify.ps1') 'claude-notify.ps1'
 Save-Dir (Join-Path $claude 'agents') (Join-Path $claudeDst 'agents') 'agents'

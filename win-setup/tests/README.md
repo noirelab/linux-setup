@@ -77,6 +77,7 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
   `colorScheme=Nava Azul`, `opacity=62`, `useAcrylic=true`, `padding=25`, `historySize=20000`,
   fonte `JetBrainsMono Nerd Font` 11; `focusFollowMouse=true`; ações `User.nava.*` e, no
   formato novo, `keybindings` com `alt+shift+plus`, `alt+shift+minus` etc., sem duplicar teclas;
+  `ctrl+v` desligado no terminal (`id: null` no formato novo, `unbound` no antigo);
   perfis existentes preservados; `defaultProfile` = PowerShell 7 se o pwsh existir.
   Sem settings.json: cria um mínimo.
 - `APPDATA\alacritty\alacritty.toml` com `import` absoluto para `themes/noctalia.toml`,
@@ -97,6 +98,7 @@ Caminhos relativos ao `TargetHome` (`~`). `APPDATA`/`LOCALAPPDATA` = `~\AppData\
   diferente que já existia vira `.bak`. `~\.agents\memory\MEMORY.md` criado se faltar.
 - `~\.claude\settings.json` = `configs/windows/claude/settings.json` com `__HOME__` -> home com `/`
   (JSON válido, sem BOM). Hooks Stop/Notification chamam `claude-notify.ps1`.
+- `~\.claude\keybindings.json`: `ctrl+v` = `chat:imagePaste` no contexto `Chat`.
 - `~\.claude\{hooks,agents,skills,skills-off}` copiados; `hooks\claude-notify.ps1` presente.
 - `~\.claude.json`, se existir: `"preferredNotifChannel": "notifications_disabled"`.
 - Plugins (sistema): `claude plugin marketplace add` x8 (github) e `claude plugin install`

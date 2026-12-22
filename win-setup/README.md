@@ -107,7 +107,9 @@ Funciona no Windows PowerShell 5.1 e no PowerShell 7. Os `.ps1` são UTF-8 com B
   (backup antes), sem apagar seus perfis: esquemas **Nava Azul** (palette Obsidiana) e
   **Nava Brasa** (`kitty/themes/noctalia.conf`), opacidade 62% com acrylic (o blur do kitty),
   padding 25, histórico 20000, JetBrainsMono Nerd Font, foco segue o mouse, PowerShell 7 como
-  padrão e atalhos de painel no lugar do tmux.
+  padrão e atalhos de painel no lugar do tmux. O `Ctrl+V` sai do terminal e vai direto para
+  o app, como no kitty: cola print no Claude Code e no Codex e cola texto no PowerShell. Para
+  colar texto dentro do Claude Code ou de outro app, use `Ctrl+Shift+V`.
 - Alacritty: gerado do `configs/common/alacritty/alacritty.toml` com o caminho do tema, a Nerd
   Font e `[terminal.shell] program = "pwsh.exe"`.
 - btop4win: copia `btop.conf` e o tema noctalia para a pasta do executável (se ainda não houver).
@@ -299,6 +301,7 @@ monitor 2 = 4..6, monitor 3 = 7..9. Os monitores contam da esquerda para a direi
 | `Win+Alt+W` | Redesenhar as janelas |
 | `Alt+Shift+=` / `Alt+Shift+-` | Dividir o painel do Windows Terminal ao lado / abaixo (o `\|` e o `-` do tmux) |
 | `Alt+Setas`, `Alt+Z`, `Alt+Shift+X` | Trocar de painel, zoom no painel, fechar painel |
+| `Ctrl+V` / `Ctrl+Shift+V` | Colar print no Claude Code e no Codex / colar texto (o terminal repassa o `Ctrl+V` ao app) |
 
 O PowerToys precisa do PowerToys Run em `Alt+Space` (padrão) e da Command Palette **sem** o
 atalho `Win+Alt+Space`, que aqui é o flutuar.

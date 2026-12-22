@@ -128,7 +128,7 @@ Describe 'setup.ps1 -All num home falso (implantação real dos arquivos)' {
             'AppData\Roaming\alacritty\alacritty.toml', 'AppData\Roaming\alacritty\themes\noctalia.toml', 'AppData\Roaming\yt-dlp\config',
             'Pictures\wallpaper.jpg', 'Pictures\wallpaper-pb.jpg', '.local\bin\limpeza-semanal.ps1',
             'AppData\Roaming\Code\User\settings.json', 'AppData\Roaming\Code\User\keybindings.json', 'AppData\Roaming\opendeck\settings.json',
-            '.agents\AGENTS.md', '.agents\memory\MEMORY.md', '.claude\settings.json', '.claude\CLAUDE.md', '.claude\hooks\claude-notify.ps1',
+            '.agents\AGENTS.md', '.agents\memory\MEMORY.md', '.claude\settings.json', '.claude\keybindings.json', '.claude\CLAUDE.md', '.claude\hooks\claude-notify.ps1',
             '.claude\hooks\herdr-agent-state.sh', '.codex\AGENTS.md', '.codex\config.toml', '.gemini\AGENTS.md', '.gemini\config\AGENTS.md',
             '.gemini\config\hooks.json', 'AppData\Roaming\Docker\settings-store.json',
             '.glzr\glazewm\config.yaml', '.glzr\glazewm\scripts\glaze-ws.ps1', '.config\ahk\nava.ahk',
@@ -206,6 +206,28 @@ Describe 'setup.ps1 -All num home falso (implantação real dos arquivos)' {
         @($keys | Group-Object | Where-Object { $_.Count -gt 1 }).Count | Should Be 0
         $keys -contains 'ctrl+w' | Should Be $true
         $keys -contains 'alt+shift+plus' | Should Be $true
+        # Ctrl+V solto para o app (colar print no Claude Code/Codex)
+        @($j.actions | Where-Object { $_.PSObject.Properties['keys'] -and $_.keys -eq 'ctrl+v' -and $_.command -eq 'unbound' }).Count | Should Be 1
+    }
+    It 'Windows Terminal no formato novo (keybindings): Ctrl+V sai do paste do terminal' {
+        $hk = New-WsTempDir 'wtnew'
+        $wtk = Join-Path $hk 'AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState'
+        New-Item -ItemType Directory -Force -Path $wtk | Out-Null
+        $seedNew = '{ "actions": [ { "command": "paste", "id": "Terminal.PasteFromClipboard" } ], "keybindings": [ { "id": "Terminal.PasteFromClipboard", "keys": "ctrl+v" }, { "id": "Terminal.CopyToClipboard", "keys": "ctrl+c" } ], "profiles": { "defaults": {}, "list": [] }, "schemes": [] }'
+        [IO.File]::WriteAllText((Join-Path $wtk 'settings.json'), $seedNew)
+        $rk = Invoke-WsSetup -TargetHome $hk -Extra @('-Sections', 'terminal')
+        $rk.ExitCode | Should Be 0
+        $jk = Read-WsJson (Join-Path $wtk 'settings.json')
+        $v = @($jk.keybindings | Where-Object { $_.keys -eq 'ctrl+v' })
+        $v.Count | Should Be 1
+        $null -eq $v[0].id | Should Be $true
+        @($jk.keybindings | Where-Object { $_.keys -eq 'ctrl+c' -and $_.id -eq 'Terminal.CopyToClipboard' }).Count | Should Be 1
+        @($jk.keybindings | Where-Object { $_.keys -eq 'ctrl+shift+v' -and $_.id -eq 'User.nava.paste' }).Count | Should Be 1
+    }
+    It 'Claude Code: Ctrl+V cola imagem (keybindings.json)' {
+        $kb = Read-WsJson (Join-Path $h '.claude\keybindings.json')
+        $chat = @($kb.bindings | Where-Object { $_.context -eq 'Chat' })
+        $chat[0].bindings.'ctrl+v' | Should Be 'chat:imagePaste'
     }
     It 'Nava Brasa tem as cores de configs/common/kitty/themes/noctalia.conf' {
         $kitty = @{}

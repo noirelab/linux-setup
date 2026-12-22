@@ -326,7 +326,9 @@ function Update-WindowsTerminal {
     Set-JsonProp $s 'schemes' (@($schemes) + @($frag.schemes))
 
     $newFormat = $isNew -or [bool]$s.PSObject.Properties['keybindings']
-    $myKeys = @($frag.actions | ForEach-Object { $_.keys })
+    $unbind = @()
+    if ($frag.PSObject.Properties['unbind']) { $unbind = @($frag.unbind) }
+    $myKeys = @($frag.actions | ForEach-Object { $_.keys }) + $unbind
     $actions = @()
     if ($s.PSObject.Properties['actions']) {
         $actions = @($s.actions | Where-Object {
@@ -343,9 +345,12 @@ function Update-WindowsTerminal {
             $actions += [pscustomobject]@{ 'command' = $a.command; 'id' = $a.id }
             $kbs += [pscustomobject]@{ 'id' = $a.id; 'keys' = $a.keys }
         }
+        # id null desliga a tecla no terminal (ela vai direto para o app)
+        foreach ($k in $unbind) { $kbs += [pscustomobject]@{ 'id' = $null; 'keys' = $k } }
         Set-JsonProp $s 'keybindings' @($kbs)
     } else {
         foreach ($a in $frag.actions) { $actions += [pscustomobject]@{ 'command' = $a.command; 'id' = $a.id; 'keys' = $a.keys } }
+        foreach ($k in $unbind) { $actions += [pscustomobject]@{ 'command' = 'unbound'; 'keys' = $k } }
     }
     Set-JsonProp $s 'actions' @($actions)
 
@@ -577,6 +582,9 @@ function Invoke-SectionClaude {
     $settingsDst = Join-Path $claudeDir 'settings.json'
     if ((Test-Path -LiteralPath $settingsDst) -and ((Read-TextFile $settingsDst) -eq $settings)) { Write-Info 'settings.json já atualizado.' }
     else { Backup-File $settingsDst; Write-TextFile -Path $settingsDst -Content $settings }
+    # Ctrl+V cola print, como no Linux (no Windows o padrão do Claude Code é Alt+V);
+    # o Windows Terminal repassa o Ctrl+V porque o setup tira a tecla dele (seção terminal)
+    Copy-RepoFile (Join-Path $WinCfg 'claude\keybindings.json') (Join-Path $claudeDir 'keybindings.json')
 
     foreach ($d in @('hooks', 'agents', 'commands', 'skills', 'skills-off')) {
         $src = Join-Path $claudeSrc $d
