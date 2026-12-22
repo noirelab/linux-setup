@@ -609,10 +609,10 @@ if [ "$DISTRO" == "arch" ]; then
         echo "    - Audio deployed. Headset settings: ~/.config/wireplumber/wireplumber.conf.d/"
     fi
 
-    # chico.service runs ~/chico/chico-start.sh, so the unit alone is a dead
-    # Super+\ until the repo is cloned, its venv filled and the app shell built.
+    # chico.service runs ~/chico/chico-start.sh, so the unit alone does
+    # nothing until the repo is cloned, its venv filled and the app shell built.
     # Rerunning updates it: pull, reinstall requirements, rebuild, restart.
-    if confirm "Install/update chico (Super+\\ dictation)?"; then
+    if confirm "Install/update chico (dictation)?"; then
         sudo pacman -S --needed --noconfirm webkit2gtk-4.1 xdotool wtype libnotify python openssl
         # rustup and the rust package conflict; keep whichever is already there
         command -v cargo >/dev/null || sudo pacman -S --needed --noconfirm rust

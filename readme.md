@@ -202,7 +202,6 @@ Workspaces are **per monitor** (`NUM_WPM = 3`), monitors are `HDMI-A-1`
 | `Super+S` | Spotify |
 | `Super+/` | Discord |
 | `Super+G` | Gemini |
-| `Super+\` | Trigger chico (POST to `chico-trigger.sock`) |
 | `Ctrl+Shift+Esc` | btop in Kitty |
 
 **Noctalia shell**
@@ -363,7 +362,7 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **Second Claude account (`cc2`)**: no longer restored by `setup.sh`. The `cc2` shortcut still works if you log in once; it gets its own rules and skills.
 - **Telegram `/tg`**: the `telegram` plugin is installed but kept **disabled** on purpose. Its server runs in every session where it is enabled and kills the previous bot, so any new window would steal the bot. `handoff.sh` enables it only for the `claude-tg` tmux session, with the same account, model and permission mode as the session it came from. The bot token lives in `~/.claude/channels/telegram/.env` (mode 600) and is never versioned: create a bot with @BotFather, put the token in `/tmp/telegram-token.txt` with `nano`, run `~/.claude/skills/tg/set-token.sh`, then run `/tg sair` once and pair with `/telegram:access pair <code>` + `/telegram:access policy allowlist`. `cc2` shares the skill and the bot state through symlinks in `~/.claude-conta2`, so log in with `cc2` before running section 7, or rerun it after. Whoever controls the paired Telegram account can run commands on this machine without prompts, so keep two-step verification on.
 - **Claude plugins** — restored with `claude plugin marketplace add` + `claude plugin install`, driven by the two manifest JSONs. The ~770M plugin cache is re-downloaded, not stored.
-- **chico** — `Super+\` POSTs to `/run/user/1000/chico-trigger.sock`; `chico.service` is started from the Hyprland autostart chain (needs `WAYLAND_DISPLAY` in the systemd user env first).
+- **chico**: no keybind and not started by Hyprland; run `systemctl --user start chico.service` when needed (`WAYLAND_DISPLAY` must be in the systemd user env).
 - **Redragon headset audio**: its USB DAC (C-Media, 16-bit) muted below ~25% with the hardware mixer, so WirePlumber does the volume in software with dither (`configs/common/wireplumber/`). `redragon-hw-volume.service` then pins the hardware at -15 dB for the headphones (at 0 dB some sounds hissed) and the mic at +23 dB with auto gain off (auto gain clipped the voice). It runs after WirePlumber starts and again whenever the headset is plugged in. Mic noise reduction is EasyEffects with the `voz-limpa` preset (RNNoise only; `voz` adds a compressor), started from the Hyprland autostart chain; output is not processed.
 - **AUR helper** — `setup.sh` prefers `paru`, falls back to `yay`, or installs `yay` from source if neither exists.
 - **Conda**: installed to `~/miniconda3`, `conda init` only for bash. In fish, `conda` is a function that sources the hook on first call: the eager hook plus `conda activate base` took ~1.4 s of a 1.5 s fish startup. `base` is no longer active by default, so `python` is the system one until `conda activate`. Don't rerun `conda init fish`: it puts the slow block back.
