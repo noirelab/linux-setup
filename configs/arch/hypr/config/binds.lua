@@ -73,9 +73,37 @@ hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(noctCall .. "panel-toggle se
 local knobDevice = "compx-2.4g-wireless-receiver-consumer-control"
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
--- Giro do knob do AULA F99 Pro: scroll (horário sobe, anti-horário desce)
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -- 0 1"),  { device = { inclusive = true, list = { knobDevice } } })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -- 0 -1"), { device = { inclusive = true, list = { knobDevice } } })
+-- No AULA F99 Pro, o giro do knob e Fn+F11/F12 enviam a mesma tecla pelo mesmo dispositivo; só a duração
+-- difere (medido: giro até 20 ms, dedo a partir de 50 ms). Soltou antes do corte: scroll. Segurou: volume.
+local knobCutoffMs, holdDelayMs, holdRepeatMs = 35, 400, 60
+local maxSteps = 30 -- cobre a faixa toda e impede repetição sem fim se o soltar se perder
+local function bindKnob(key, volumeCmd, wheelStep)
+    local press = 0 -- muda a cada apertar/soltar e invalida os timers anteriores
+    local isTap = false
+    -- transparent: sem isso o Hyprland ignora o soltar quando outra tecla é apertada junto
+    local opts  = { inclusive = true, list = { knobDevice } }
+    hl.bind(key, function()
+        press = press + 1
+        isTap = true
+        local current = press
+        local steps = 0
+        local function volume(nextMs)
+            if press ~= current or steps >= maxSteps then return end
+            steps = steps + 1
+            isTap = false
+            hl.exec_cmd(noctCall .. volumeCmd)
+            hl.timer(function() volume(holdRepeatMs) end, { timeout = nextMs, type = "oneshot" })
+        end
+        hl.timer(function() volume(holdDelayMs) end, { timeout = knobCutoffMs, type = "oneshot" })
+    end, { locked = true, transparent = true, device = opts })
+    hl.bind(key, function()
+        press = press + 1
+        if isTap then hl.exec_cmd("ydotool mousemove --wheel -- 0 " .. wheelStep) end
+        isTap = false
+    end, { locked = true, release = true, transparent = true, device = opts })
+end
+bindKnob("XF86AudioRaiseVolume", "volume-up", 1)    -- horário sobe
+bindKnob("XF86AudioLowerVolume", "volume-down", -1) -- anti-horário desce
 -- O clique do knob do AULA F99 envia XF86AudioMute: nele vira play/pause, nos demais teclados segue mudo
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true, device = { inclusive = false, list = { knobDevice } } })
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "media toggle"), { locked = true, device = { inclusive = true, list = { knobDevice } } })
