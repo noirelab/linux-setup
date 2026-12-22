@@ -71,9 +71,15 @@ hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(noctCall .. "panel-toggle se
 ---------------------------
 
 -- Audio
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true })
+local knobDevice = "compx-2.4g-wireless-receiver-consumer-control"
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
+-- Giro do knob do AULA F99 Pro: scroll (horário sobe, anti-horário desce)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -- 0 1"),  { device = { inclusive = true, list = { knobDevice } } })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("ydotool mousemove --wheel -- 0 -1"), { device = { inclusive = true, list = { knobDevice } } })
+-- O clique do knob do AULA F99 envia XF86AudioMute: nele vira play/pause, nos demais teclados segue mudo
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true, device = { inclusive = false, list = { knobDevice } } })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "media toggle"), { locked = true, device = { inclusive = true, list = { knobDevice } } })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd(noctCall .. "mic-mute"),    { locked = true })
 
 -- Media
