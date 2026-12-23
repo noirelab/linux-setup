@@ -26,6 +26,12 @@ for _, name in ipairs({
     })
 end
 
+-- Scroll do knob (bindKnob em binds.lua) sai pelo ydotool, que só manda degrau inteiro: encurtar o passo aqui.
+-- Vale também para o `cu scroll`. Menor = mais suave. O sufixo -1 muda conforme a ordem de criação
+for _, name in ipairs({ "ydotoold-virtual-device", "ydotoold-virtual-device-1" }) do
+    hl.device({ name = name, scroll_factor = 0.75 })
+end
+
 hl.gesture({ fingers = 4, direction = "horizontal", action = "workspace" })
 hl.gesture({ fingers = 3, direction = "down",       action = "close" })
 hl.gesture({ fingers = 3, direction = "up",         action = "fullscreen" })
