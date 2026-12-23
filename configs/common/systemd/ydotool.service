@@ -1,7 +1,10 @@
 [Unit]
 Description=ydotool daemon (uinput)
+# Com linger, sobe no boot, antes de o login gráfico liberar /dev/uinput: tentar até conseguir
+StartLimitIntervalSec=0
 [Service]
 ExecStart=/usr/bin/ydotoold
 Restart=always
+RestartSec=2
 [Install]
 WantedBy=default.target
