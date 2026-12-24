@@ -24,3 +24,6 @@ agy-oauth.json
 
 # Claude Code skill trash
 configs/common/claude/skills/.trash/
+
+# OpenDeck plugin settings hold API credentials (Spotify): never commit
+configs/common/opendeck/settings/

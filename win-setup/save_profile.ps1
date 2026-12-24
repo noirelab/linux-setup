@@ -226,7 +226,7 @@ if (Test-Path -LiteralPath (Join-Path $code 'snippets')) {
         Save-File $s.FullName (Join-Path $Common "vscode\User\snippets\$($s.Name)") "VS Code snippet $($s.Name)" -SkipOlder
     }
 }
-Save-Dir (Join-Path $SrcAppData 'opendeck') (Join-Path $Common 'opendeck') 'OpenDeck (sem plugins/)' -ExcludeDirs @('plugins', 'logs')
+Save-Dir (Join-Path $SrcAppData 'opendeck') (Join-Path $Common 'opendeck') 'OpenDeck (sem plugins/ e settings/)' -ExcludeDirs @('plugins', 'logs', 'settings')
 # yt-dlp: é onde ficam credenciais; nunca copia para o repo público se tiver alguma
 $ytdlp = Join-Path $SrcAppData 'yt-dlp\config'
 if (Test-Path -LiteralPath $ytdlp) {
