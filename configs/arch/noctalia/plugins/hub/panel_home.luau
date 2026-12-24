@@ -1,5 +1,5 @@
 --!nonstrict
--- Hub: Central de Controle do Nava OS, no lugar do menu nativo do Noctalia.
+-- Balerion OS: Central de Controle, no lugar do menu nativo do Noctalia.
 -- Inicio em tiles; tocar num tile abre o detalhe (Audio, Rede, Bluetooth, Notificacoes, Midia, Energia).
 -- Estetica: vidro sobre azul-marinho, um acento so (azul-gelo), rosa e verde apenas para estado.
 -- Leituras sem `noctalia msg` (derruba o shell de dentro de plugins); `msg` so em acoes de clique.
@@ -21,7 +21,7 @@ local TILE_RAISED = "#ffffff1c"
 local EDGE = "#ffffff24"
 local TRACK = "#ffffff14"
 
-local VIEWS = { "home", "audio", "network", "bluetooth", "notifications", "media", "power" }
+local VIEWS = { "home", "audio", "network", "bluetooth", "notifications", "media", "power", "calendar", "display" }
 
 local DAYS = { "Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado" }
 local MONTHS = {
@@ -47,13 +47,15 @@ local s = {
   -- rede
   netCurrent = nil, networks = {}, netMsg = "", ip = "",
   -- bluetooth
-  btDevices = {},
+  btDevices = {}, btScanUntil = 0,
   -- notificacoes
   notifs = {}, notifTab = "all",
   -- midia
   media = nil, artPath = nil, artUrl = "",
   -- energia
   batteryPct = nil, batteryStatus = "",
+  -- tela: monitores DDC/CI (nil ate o primeiro ddcutil detect) e janelas do Hyprland
+  monitors = nil, windows = {}, winOrig = {},
 }
 
 local function sh(cmd, cb)
@@ -107,7 +109,8 @@ local function refreshHome()
     s.muted = out:find("MUTED", 1, true) ~= nil
   end)
   -- Formato: dispositivo,classe,atual,NN%,max
-  sh("brightnessctl -m", function(out)
+  -- So backlight: sem classe, no desktop ele pega o LED do teclado (input4::compose, 0%)
+  sh("brightnessctl -m -c backlight", function(out)
     local p = tonumber(out:match("^[^,]*,[^,]*,[^,]*,(%d+)%%"))
     if p then s.brightness = p end
   end)
@@ -218,13 +221,17 @@ end
 
 local function refreshBluetooth()
   local script = "bluetoothctl show | grep -q 'Powered: yes' && echo POWER=1 || echo POWER=0; "
-    .. "bluetoothctl devices Paired | while read -r _ mac name; do "
-    .. "c=$(bluetoothctl info \"$mac\" | grep -c 'Connected: yes'); echo \"DEV|$mac|$c|$name\"; done"
+    .. "p=$(bluetoothctl devices Paired); bluetoothctl devices | while read -r _ mac name; do "
+    .. "paired=0; c=0; case \"$p\" in *\"$mac\"*) paired=1; bluetoothctl info \"$mac\" | grep -q 'Connected: yes' && c=1;; esac; "
+    .. "echo \"DEV|$mac|$paired|$c|$name\"; done"
   sh(script, function(out)
     s.bluetooth = out:find("POWER=1", 1, true) ~= nil
     local devices = {}
-    for mac, c, name in out:gmatch("DEV|([^|]+)|(%d)|([^\n]*)") do
-      table.insert(devices, { mac = mac, connected = c == "1", name = name })
+    for mac, p, c, name in out:gmatch("DEV|([^|]+)|(%d)|(%d)|([^\n]*)") do
+      -- sem nome o BlueZ repete o MAC com tracos: nao serve para escolher
+      if p == "1" or name ~= mac:gsub(":", "-") then
+        table.insert(devices, { mac = mac, paired = p == "1", connected = c == "1", name = name })
+      end
     end
     s.btDevices = devices
   end)
@@ -334,8 +341,103 @@ local function refreshPower()
   end)
 end
 
+-- Brilho dos monitores externos por DDC/CI. O detect custa ~1 s, entao roda uma vez por sessao do shell;
+-- cada leitura custa ~0,3 s por monitor e ocupa o barramento, por isso nao entra no ciclo de 2 s do Inicio
+local function readMonitors()
+  local list = s.monitors
+  if not list or #list == 0 then return end
+  local buses = {}
+  for _, m in ipairs(list) do buses[#buses + 1] = m.bus end
+  sh(`for b in {table.concat(buses, " ")}; do echo "$b $(ddcutil getvcp 10 --bus $b --brief 2>/dev/null)"; done`, function(out)
+    for bus, cur, max in out:gmatch("(%d+) VCP 10 C (%d+) (%d+)") do
+      for _, m in ipairs(list) do
+        -- nao sobrescreve um valor que o slider ainda esta gravando
+        if m.bus == bus and not m.busy then m.value = math.floor(tonumber(cur) * 100 / math.max(tonumber(max), 1) + 0.5) end
+      end
+    end
+  end)
+end
+
+-- Detecta ao abrir o painel (ticks 0): o DP-1 na NVIDIA some e volta do DDC sem aviso
+local function refreshMonitors()
+  if s.monitors and ticks > 0 then return readMonitors() end
+  sh("command -v ddcutil >/dev/null && ddcutil detect --brief 2>/dev/null", function(out)
+    local old, list = {}, {}
+    for _, m in ipairs(s.monitors or {}) do old[m.bus] = m end
+    for bus, conn in out:gmatch("/dev/i2c%-(%d+)%s+DRM connector:%s+card%d+%-(%S+)") do
+      list[#list + 1] = old[bus] or { name = conn, bus = bus, value = nil, busy = false }
+    end
+    s.monitors = list
+    readMonitors()
+  end)
+end
+
+-- ddcutil leva ~0,1 s por escrita e o slider dispara dezenas de valores: uma escrita por vez,
+-- e ao terminar grava o ultimo valor pedido se ele mudou no meio
+local function setMonitor(m, v)
+  m.value = v
+  if m.busy then return end
+  m.busy = true
+  noctalia.runAsync({ "ddcutil", "setvcp", "10", tostring(v), "--bus", m.bus, "--noverify" }, function()
+    m.busy = false
+    if m.value ~= v then setMonitor(m, m.value) end
+  end)
+end
+
+-- Janelas fora dos workspaces especiais, com a opacidade atual de cada uma
+local function refreshWindows()
+  local script = "hyprctl -j clients; echo '###'; "
+    .. "for a in $(hyprctl -j clients | grep -o '\"address\": \"0x[0-9a-f]*\"' | cut -d'\"' -f4); do "
+    .. "echo \"$a $(hyprctl getprop address:$a opacity)\"; done"
+  sh(script, function(out)
+    local json, props = out:match("^(.-)###\n(.*)$")
+    local list = json and noctalia.json.decode(json)
+    if type(list) ~= "table" then return end
+    local opacity = {}
+    for addr, v in props:gmatch("(0x%x+) ([%d%.]+)") do opacity[addr] = tonumber(v) end
+    local wins = {}
+    for _, c in ipairs(list) do
+      local ws = type(c.workspace) == "table" and c.workspace.name or ""
+      if c.mapped ~= false and type(c.address) == "string" and not ws:find("^special") then
+        wins[#wins + 1] = {
+          addr = c.address, class = c.class or "", title = c.title or "", ws = ws, monitor = c.monitor or 0,
+          value = math.floor((opacity[c.address] or 1) * 100 + 0.5),
+        }
+      end
+    end
+    table.sort(wins, function(a, b)
+      if a.monitor ~= b.monitor then return a.monitor < b.monitor end
+      if a.ws ~= b.ws then return a.ws < b.ws end
+      return a.addr < b.addr
+    end)
+    s.windows = wins
+  end)
+end
+
+-- Hyprland nao tem brilho por janela; a opacidade e o mais perto disso (sobre o fundo escuro e com blur,
+-- a janela escurece). Ativa e inativa juntas, senao o valor some quando a janela perde o foco
+local function setWindowLevel(w, v)
+  -- o endereco vai dentro de codigo Lua: so hex, nada mais passa
+  if not w.addr:match("^0x%x+$") then return end
+  if s.winOrig[w.addr] == nil then s.winOrig[w.addr] = w.value end
+  w.value = v
+  local code = ""
+  for _, prop in ipairs({ "opacity", "opacity_inactive" }) do
+    code ..= string.format("hl.dispatch(hl.dsp.window.set_prop({ window = 'address:%s', prop = '%s', value = '%.2f' })) ",
+      w.addr, prop, v / 100)
+  end
+  noctalia.runAsync({ "hyprctl", "eval", code })
+end
+
+local function refreshDisplay()
+  refreshMonitors()
+  refreshWindows()
+end
+
 local function refreshView()
   if view == "home" then refreshHome(); refreshClock()
+    if ticks == 0 then refreshMonitors() end
+  elseif view == "display" then refreshDisplay()
   elseif view == "audio" then refreshAudio()
   elseif view == "network" then refreshNetwork()
   elseif view == "bluetooth" then refreshBluetooth()
@@ -344,7 +446,7 @@ local function refreshView()
   elseif view == "power" then refreshPower() end
 end
 
-local REFRESH_EVERY = { home = 2, audio = 2, network = 6, bluetooth = 5, notifications = 5, media = 1, power = 5 }
+local REFRESH_EVERY = { home = 2, audio = 2, network = 6, bluetooth = 5, notifications = 5, media = 1, power = 5, calendar = 60, display = 4 }
 
 -- Uma amostra por tick (nao por render, que tambem roda em cliques).
 -- Historico vazio comeca como linha reta no valor atual, em vez de grafico vazio
@@ -477,9 +579,20 @@ local function setVolume(v)
   noctalia.runAsync(`wpctl set-volume @DEFAULT_AUDIO_SINK@ {v}%`)
 end
 
+-- Notebook: backlight. Desktop: todos os monitores DDC juntos (cada um na tela Tela)
 local function setBrightness(v)
-  s.brightness = math.max(v, 1)
-  noctalia.runAsync({ "brightnessctl", "-q", "set", `{s.brightness}%` })
+  if s.brightness then
+    s.brightness = math.max(v, 1)
+    noctalia.runAsync({ "brightnessctl", "-q", "-c", "backlight", "set", `{s.brightness}%` })
+    return
+  end
+  for _, m in ipairs(s.monitors or {}) do setMonitor(m, v) end
+end
+
+local function homeBrightness()
+  if s.brightness then return s.brightness end
+  local m = s.monitors and s.monitors[1]
+  return m and m.value
 end
 
 local function togglePlay()
@@ -553,7 +666,9 @@ local function homeView()
 
   local sliders = {}
   if s.volume then sliders[#sliders + 1] = sliderRow("volume", s.volume, s.muted, setVolume, "onMute") end
-  if s.brightness then sliders[#sliders + 1] = sliderRow("sun", s.brightness, false, setBrightness, nil) end
+  -- o sol abre a tela Tela (brilho por monitor e por janela)
+  local bright = homeBrightness()
+  if bright then sliders[#sliders + 1] = sliderRow("sun", bright, false, setBrightness, function() setView("display") end) end
 
   return ui.column({ gap = 12 }, {
     ui.row({ align = "center", gap = 14 }, {
@@ -563,6 +678,8 @@ local function homeView()
         muted(`{name}  ·  {s.host}  ·  ligado há {s.uptime}`),
       }),
       ui.row({ gap = 6, align = "center" }, {
+        orb("sun", false, function() setView("display") end, 30),
+        orb("calendar", false, function() setView("calendar") end, 30),
         orb("bell", false, function() setView("notifications") end, 30),
         orb("power", false, function() setView("power") end, 30),
         orb("settings", false, "onSettings", 30),
@@ -709,8 +826,18 @@ local function networkView()
 end
 
 local function bluetoothView()
-  local rows = {}
+  local rows, found = {}, {}
   for _, d in ipairs(s.btDevices) do
+    if not d.paired then
+      found[#found + 1] = listRow("bluetooth", d.name, "Disponível", false, ui.button({
+        text = "Parear", variant = "ghost", controlSize = "sm",
+        onClick = function()
+          -- mac vem do regex do bluetoothctl, so hex e ':'
+          noctalia.runAsync(`bluetoothctl pair {d.mac} && bluetoothctl trust {d.mac} && bluetoothctl connect {d.mac}`, function() refreshBluetooth() end)
+        end,
+      }))
+      continue
+    end
     rows[#rows + 1] = listRow("bluetooth", d.name, d.connected and "Conectado" or "Pareado", d.connected, ui.row({ gap = 2, align = "center" }, {
       ui.button({
         text = d.connected and "Desconectar" or "Conectar", variant = "ghost", controlSize = "sm",
@@ -723,8 +850,11 @@ local function bluetoothView()
       end }),
     }))
   end
-  local body = section("Meus dispositivos", #rows > 0 and group(rows) or empty("Nenhum dispositivo pareado"))
-  return ui.column({ gap = 10, flexGrow = 1 }, { header("Bluetooth", ui.toggle({ checked = s.bluetooth, onChange = "onBtToggle" })), listBox({ body }, #s.btDevices) })
+  local scanning = os.time() < s.btScanUntil
+  local mine = section("Meus dispositivos", #rows > 0 and group(rows) or empty("Nenhum dispositivo pareado"))
+  local others = section("Disponíveis", #found > 0 and group(found) or empty(scanning and "Procurando…" or "Toque em Procurar"))
+  local scan = ui.button({ text = scanning and "Procurando…" or "Procurar", variant = "ghost", controlSize = "sm", onClick = "onBtScan" })
+  return ui.column({ gap = 10, flexGrow = 1 }, { header("Bluetooth", ui.toggle({ checked = s.bluetooth, onChange = "onBtToggle" })), scan, listBox({ mine, others }, `{#rows}-{#found}-{scanning}`) })
 end
 
 local function ago(at)
@@ -958,9 +1088,171 @@ local function powerView()
   })
 end
 
+local WEEKDAYS = { "D", "S", "T", "Q", "Q", "S", "S" }
+-- Largura fixa por dia: com flexGrow as colunas variam com o texto e a grade entorta
+local CELL = 40
+local GCAL = (noctalia.getenv("HOME") or "") .. "/.config/noctalia/plugins/hub/gcal.py"
+
+local function daysIn(year, month)
+  if month == 2 then return (year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0)) and 29 or 28 end
+  return ({ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })[month]
+end
+
+-- Eventos do Google Calendar via gcal.py (endereco iCal secreto em ~/.config/noctalia/gcal.urls)
+refreshCalendar = function()
+  local y, m = s.calYear, s.calMonth
+  sh(`test -f "$HOME/.config/noctalia/gcal.urls" || \{ echo NOURLS; exit 0; }; python3 "{GCAL}" {y} {m} 2>/dev/null`, function(out, code)
+    if y ~= s.calYear or m ~= s.calMonth then return end
+    if out:find("NOURLS", 1, true) then
+      s.calEvents, s.calStatus = {}, "Google Calendar não conectado"
+      return
+    end
+    if code ~= 0 then
+      s.calStatus = "Erro ao ler a agenda"
+      return
+    end
+    local byDay = {}
+    for line in out:gmatch("[^\n]+") do
+      local e = noctalia.json.decode(line)
+      if type(e) == "table" and e.date then
+        local d = tonumber(e.date:sub(9, 10))
+        byDay[d] = byDay[d] or {}
+        table.insert(byDay[d], e)
+      end
+    end
+    s.calEvents, s.calStatus = byDay, ""
+  end)
+end
+
+local function shiftMonth(delta)
+  local m = s.calMonth + delta
+  s.calYear += math.floor((m - 1) / 12)
+  s.calMonth = (m - 1) % 12 + 1
+  s.calSel, s.calEvents = 1, {}
+  refreshCalendar()
+  render()
+end
+
+local function calendarView()
+  local now = os.date("*t")
+  local y, m = s.calYear, s.calMonth
+  local first = os.date("*t", os.time({ year = y, month = m, day = 1, hour = 12 })).wday
+  local total = daysIn(y, m)
+  local events = s.calEvents or {}
+
+  local function cell(d)
+    local today = d and y == now.year and m == now.month and d == now.day
+    local selected = d and d == s.calSel
+    local wday = d and (first + d - 2) % 7 + 1
+    local color = today and ON_ACCENT or ((wday == 1 or wday == 7) and "on_surface_variant" or "on_surface")
+    return ui.column({ width = CELL, height = 34, align = "center", gap = 1, onClick = d and function() s.calSel = d; render() end or nil }, {
+      ui.row({
+        width = 28, height = 28, radius = 14, align = "center", justify = "center",
+        fill = today and ACCENT or (selected and TILE_RAISED or "#00000000"),
+      }, {
+        ui.label({ text = d and tostring(d) or "", fontSize = 12, fontWeight = (today or selected) and "bold" or "medium", color = color }),
+      }),
+      ui.row({ width = 4, height = 4, radius = 2, fill = d and events[d] and ACCENT or "#00000000" }, {}),
+    })
+  end
+
+  local head = {}
+  for _, w in ipairs(WEEKDAYS) do head[#head + 1] = ui.row({ width = CELL, justify = "center" }, { muted(w, 11) }) end
+  local weeks = { ui.row({ gap = 2 }, head) }
+  local d = 2 - first
+  while d <= total do
+    local row = {}
+    for _ = 1, 7 do
+      row[#row + 1] = cell(d >= 1 and d <= total and d or nil)
+      d += 1
+    end
+    weeks[#weeks + 1] = ui.row({ gap = 2 }, row)
+  end
+
+  local sel = s.calSel
+  local selWday = (first + sel - 2) % 7 + 1
+  local dayTitle = (y == now.year and m == now.month and sel == now.day) and "Hoje" or `{DAYS[selWday]}, {sel}`
+  local rows = {}
+  for _, e in ipairs(events[sel] or {}) do
+    rows[#rows + 1] = listRow("calendar-event", e.title, e.time ~= "" and e.time or "Dia inteiro", false)
+  end
+  local agenda = #rows > 0 and group(rows) or empty(s.calStatus ~= "" and s.calStatus or "Nada marcado")
+
+  local month = MONTHS[m]:sub(1, 1):upper() .. MONTHS[m]:sub(2)
+  local right = ui.row({ gap = 2, align = "center" }, {
+    (y ~= now.year or m ~= now.month) and ui.button({ text = "Hoje", variant = "ghost", controlSize = "sm", onClick = function()
+      s.calYear, s.calMonth = now.year, now.month
+      shiftMonth(0)
+      s.calSel = now.day
+      render()
+    end }) or ui.spacer({ width = 0 }),
+    ui.button({ glyph = "chevron-up", variant = "ghost", controlSize = "sm", tooltip = "Mês anterior", onClick = function() shiftMonth(-1) end }),
+    ui.button({ glyph = "chevron-down", variant = "ghost", controlSize = "sm", tooltip = "Próximo mês", onClick = function() shiftMonth(1) end }),
+  })
+  return ui.column({ gap = 10, flexGrow = 1 }, {
+    header(`{month} de {y}`, right),
+    ui.row({ gap = 12, align = "start", flexGrow = 1 }, {
+      -- A chave muda com o mes: 5 ou 6 semanas, sem reaproveitar linhas da grade anterior
+      surface(ui.column, { gap = 2, padding = 10, radius = 18, key = `cal-{y}-{m}` }, weeks),
+      ui.column({ gap = 6, flexGrow = 1 }, {
+        ui.row({ paddingH = 4 }, { heading(dayTitle) }),
+        listBox({ agenda }, `{y}-{m}-{sel}-{#rows}-{s.calStatus}`),
+      }),
+    }),
+  })
+end
+
+local function displayView()
+  local items = {}
+  local monitorRows = {}
+  for _, m in ipairs(s.monitors or {}) do
+    if m.value then
+      monitorRows[#monitorRows + 1] = ui.column({ gap = 2, paddingV = 6 }, {
+        ui.row({ paddingH = 4 }, { ui.label({ text = m.name, fontSize = 13, fontWeight = "bold", maxLines = 1 }) }),
+        sliderRow("sun", m.value, false, function(v) setMonitor(m, v) end, nil),
+      })
+    end
+  end
+  if s.brightness then
+    monitorRows[#monitorRows + 1] = sliderRow("sun", s.brightness, false, setBrightness, nil)
+  end
+  table.insert(items, section("Monitores", #monitorRows > 0 and group(monitorRows)
+    or empty(s.monitors and #s.monitors == 0 and "Nenhum monitor com DDC/CI" or "Lendo monitores…")))
+
+  local winRows = {}
+  for _, w in ipairs(s.windows) do
+    local orig = s.winOrig[w.addr]
+    local changed = orig ~= nil and orig ~= w.value
+    winRows[#winRows + 1] = ui.row({ align = "center", gap = 10, paddingV = 6 }, {
+      ui.column({ gap = 1, width = 150 }, {
+        ui.label({ text = playerLabel(w.class ~= "" and w.class or "janela"), fontSize = 12, fontWeight = "bold", maxLines = 1 }),
+        muted(w.title, 10),
+      }),
+      ui.slider({
+        min = 10, max = 100, step = 1, value = w.value, flexGrow = 1,
+        onChange = function(v)
+          holdUntil = os.clock() + 1.2
+          setWindowLevel(w, math.floor(v + 0.5))
+        end,
+      }),
+      ui.label({ text = `{w.value}%`, fontSize = 12, fontWeight = "bold", width = 34, textAlign = "right" }),
+      changed and ui.button({ glyph = "refresh", variant = "ghost", controlSize = "sm", tooltip = "Restaurar", onClick = function()
+        setWindowLevel(w, orig)
+        s.winOrig[w.addr] = nil
+        render()
+      end }) or ui.spacer({ width = 28 }),
+    })
+  end
+  table.insert(items, section("Janelas", #winRows > 0 and group(winRows) or empty("Nenhuma janela aberta")))
+  local mon = 0
+  for _, m in ipairs(s.monitors or {}) do if m.value then mon += 1 end end
+  return ui.column({ gap = 10, flexGrow = 1 }, { header("Tela"), listBox(items, `{mon}-{#s.windows}`) })
+end
+
 local BUILDERS = {
   home = homeView, audio = audioView, network = networkView, bluetooth = bluetoothView,
-  notifications = notificationsView, media = mediaView, power = powerView,
+  notifications = notificationsView, media = mediaView, power = powerView, calendar = calendarView,
+  display = displayView,
 }
 
 -- A chave por tela recria a arvore na troca; sem ela o Noctalia reaproveita nos da tela
@@ -996,6 +1288,13 @@ end
 function onBluetooth()
   s.bluetooth = not s.bluetooth
   noctalia.runAsync("bluetoothctl power " .. (s.bluetooth and "on" or "off"))
+  render()
+end
+
+function onBtScan()
+  if os.time() < s.btScanUntil then return end
+  s.btScanUntil = os.time() + 20
+  noctalia.runAsync("bluetoothctl --timeout 20 scan on >/dev/null 2>&1")
   render()
 end
 
