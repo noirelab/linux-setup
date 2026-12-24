@@ -9,7 +9,11 @@ dele em tela cheia. O desktop tem os dois sistemas em discos separados.
 - **Vídeo:** Sunshine no desktop, Moonlight no notebook, sobre Tailscale.
 - **Energia:** painel local em http://localhost:4242 (`~/longe`), que manda
   Wake on LAN e fala com o desktop por SSH.
-- **`longe`:** abre o stream no sistema que estiver ligado.
+- **`longe`:** só abre o painel no navegador. Lá se escolhe ligar no Linux ou no
+  Windows e conectar. `longe conectar` abre o stream direto.
+- **Ligar no Windows:** o Wake on LAN sempre cai no Linux; o painel reinicia no
+  Windows em seguida, só se o Linux tiver menos de 5 min ligado. A página precisa
+  ficar aberta.
 
 ## Regras para o agente
 
@@ -57,7 +61,8 @@ O `setup.sh` instala o painel e os pacotes do notebook. O resto é este guia.
 1. Instalar e ativar `tailscale`, `openssh`, `sunshine`, `ethtool` e
    `efibootmgr`. Colocar o `.pub` da chave em
    `~/.ssh/authorized_keys`, com `from="IP_DO_NOTEBOOK" ` antes dela: a chave não
-   tem passphrase, então só deve valer vinda do notebook.
+   tem passphrase, então só deve valer vinda do notebook. No `sshd_config`, pôr
+   `PasswordAuthentication no` e `KbdInteractiveAuthentication no`.
 2. Ativar Wake on LAN na BIOS.
 3. Copiar `configs/arch/longe/maegor/` para lá e rodar `sudo sh instalar.sh`.
    Instala o `/usr/local/bin/longe-energia`, um sudoers que libera só as três
@@ -100,7 +105,8 @@ serve aqui: ele demora a subir e deixaria a tela aberta por alguns segundos.
    ```
    Ele cuida do Tailscale antes do login, Sunshine, Inicialização Rápida,
    suspensão, Wake on LAN e SSH (só com chave e só vindo do notebook).
-4. O usuário cria o login do Sunshine lá; parear como no Linux.
+4. O usuário cria o login do Sunshine lá logo em seguida, porque até então
+   qualquer um que alcance a página pode criar; parear como no Linux.
 5. Preencher `WINDOWS_IP` e `WINDOWS_USUARIO` na config e reiniciar o painel.
 
 O Windows não precisa de login automático: lá o Sunshine é um serviço e mostra
@@ -142,12 +148,26 @@ rodam com `python3 -m unittest` em `~/longe` e não falam com o desktop.
   (`RealTimeIsUniversal`). Não usar `timedatectl set-local-rtc 1` no Linux.
 - **Luz da placa-mãe acesa com o PC desligado:** na BIOS da ASUS, em Advanced >
   Onboard Devices Configuration > LED lighting, desligar a opção "When system is
-  in sleep, hibernate or soft off states". Não ligar o ErP: ele desativa o Wake
+  in sleep, hibernate or soft off states". Se ela não aparecer, pôr antes "When
+  system is in working state" em All On. Não ligar o ErP: ele desativa o Wake
   on LAN.
+
+## Se o notebook for perdido ou roubado
+
+A chave SSH não tem passphrase e dá acesso ao desktop, como administrador no
+Windows. Nesta ordem:
+
+1. Remover o notebook em https://login.tailscale.com/admin/machines.
+2. Apagar a chave no desktop: `~/.ssh/authorized_keys` no Linux e
+   `C:\ProgramData\ssh\administrators_authorized_keys` no Windows.
+3. Desparear o notebook no Sunshine, nos dois sistemas.
+
+Depois de atualizar o OpenSSH no Windows, rodar o `preparar-windows.ps1` de
+novo: o instalador pode recriar a regra de firewall aberta.
 
 ## Limites
 
 - Wake on LAN só funciona na mesma rede. Ligar de fora de casa exige um
   aparelho sempre ligado lá (a ideia é um ESP).
-- Ligar pela rede sempre cai no Linux. Para o Windows: ligar e depois
-  "Reiniciar no Windows".
+- Ligar pela rede sempre cai no Linux. "Ligar no Windows" faz dois boots, então
+  demora mais.

@@ -50,6 +50,10 @@ ENERGIA_WINDOWS = {
     "reiniciar": "shutdown /r /t 1",
     "windows": "bcdedit /set {fwbootmgr} bootsequence {bootmgr} && shutdown /r /t 1",
 }
+# O Wake on LAN sempre cai no Linux; "Ligar no Windows" reinicia de lá em seguida.
+# Só vale logo após o boot, para não derrubar quem já estava usando a máquina.
+RECEM_LIGADO = "awk '{exit ($1 > 300)}' /proc/uptime"
+JA_LIGADO = 75
 
 HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
 ORIGENS = {f"http://{h}" for h in HOSTS}
@@ -60,6 +64,12 @@ energia = {"pronta": False, "visto": 0.0}
 
 class Falha(Exception):
     """Erro com mensagem que pode ir para a tela."""
+    codigo = 409
+
+
+class JaLigado(Falha):
+    """Recusa definitiva: o painel não tenta de novo."""
+    codigo = 412
 
 
 def rodar(cmd, limite=15):
@@ -152,20 +162,27 @@ def conectar():
         raise Falha("O stream já está aberto.")
     # systemd-run tira o Moonlight do serviço do painel: reiniciar o painel não derruba o stream.
     r = rodar(["systemd-run", "--user", "--collect", "-q", f"--unit={UNIDADE}",
-               str(CASA / ".local/bin/longe")])
+               str(CASA / ".local/bin/longe"), "conectar"])
     if r.returncode:
         print("conectar:", r.stderr.strip(), flush=True)
         raise Falha("Não consegui abrir o Moonlight.")
 
 
-def pedir_energia(acao):
+def pedir_energia(acao, recem_ligado=False):
     so, ssh, _ = sondar()
     if not ssh:
         raise Falha("O maegor não responde por SSH.")
+    comando = ENERGIA_WINDOWS[acao] if so == "windows" else f"sudo -n {AJUDANTE} {acao}"
+    if recem_ligado:
+        if so != "linux":
+            raise Falha("O maegor já está no Windows.")
+        comando = f"{RECEM_LIGADO} || exit {JA_LIGADO}; {comando}"
     try:
-        r = rodar(ssh_cmd(so, ENERGIA_WINDOWS[acao] if so == "windows" else f"sudo -n {AJUDANTE} {acao}"))
+        r = rodar(ssh_cmd(so, comando))
     except subprocess.TimeoutExpired:
         raise Falha("Sem confirmação do maegor. Confira se ele reiniciou ou desligou.") from None
+    if recem_ligado and r.returncode == JA_LIGADO:
+        raise JaLigado("O maegor já estava ligado no Linux, talvez com alguém usando. Para trocar, use Reiniciar no Windows.")
     # 255 com a conexão caindo no meio é esperado: a máquina já está desligando.
     # Queda durante o kex é antes do comando, então não conta.
     caiu = (r.returncode == 255 and "kex_exchange" not in r.stderr
@@ -180,6 +197,7 @@ ACOES = {
     "conectar": conectar,
     "reiniciar": lambda: pedir_energia("reiniciar"),
     "windows": lambda: pedir_energia("windows"),
+    "windows-apos-ligar": lambda: pedir_energia("windows", recem_ligado=True),
     "desligar": lambda: pedir_energia("desligar"),
 }
 
@@ -234,7 +252,7 @@ class Painel(BaseHTTPRequestHandler):
             print("ação:", self.path, flush=True)
             self.responder(200, {"ok": True})
         except Falha as e:
-            self.responder(409, {"erro": str(e)})
+            self.responder(e.codigo, {"erro": str(e)})
         except Exception as e:
             print(self.path, repr(e), flush=True)
             self.responder(500, {"erro": "O pedido falhou."})

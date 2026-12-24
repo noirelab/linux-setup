@@ -30,7 +30,9 @@ button { font: inherit; font-weight: 550; color: var(--texto); background: var(-
   border: 1px solid var(--borda); border-radius: var(--raio); min-height: 36px; padding: 0 14px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--fraco); }
 button:disabled { color: var(--fraco); cursor: not-allowed; opacity: .65; }
-button.primario { background: var(--texto); color: var(--fundo); border-color: var(--texto); min-height: 44px; padding: 0 22px; margin-top: 16px; }
+button.primario { background: var(--texto); color: var(--fundo); border-color: var(--texto); min-height: 44px; padding: 0 22px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.acoes button { min-height: 44px; }
 button.perigo { background: var(--erro); color: var(--fundo); border-color: var(--erro); }
 :focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 #aviso { margin-top: 16px; color: var(--erro); }
@@ -62,7 +64,10 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
       <h1 id="titulo">Verificando…</h1>
       <p id="detalhe"></p>
     </div>
-    <button class="primario" id="principal" disabled>Conectar</button>
+    <div class="acoes">
+      <button class="primario" id="principal" disabled>Conectar</button>
+      <button id="ligar-windows" hidden>Ligar no Windows</button>
+    </div>
     <p id="aviso" role="alert"></p>
   </section>
 

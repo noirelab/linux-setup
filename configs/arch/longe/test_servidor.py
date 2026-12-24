@@ -73,6 +73,22 @@ class Testes(unittest.TestCase):
         with patch.object(s, "sondar", return_value=("desligado", False, None)), self.assertRaises(s.Falha):
             s.pedir_energia("desligar")
 
+    def test_windows_apos_ligar(self):
+        def com(so, codigo):
+            return (patch.object(s, "sondar", return_value=(so, True, None)),
+                    patch.object(s, "rodar", return_value=CompletedProcess([], codigo, "", "")))
+        a, b = com("linux", 0)
+        with a, b as r:
+            s.pedir_energia("windows", recem_ligado=True)
+        self.assertTrue(r.call_args[0][0][-1].startswith(s.RECEM_LIGADO + " || exit"))
+        # 412 é definitivo; com 409 o painel tenta de novo.
+        for so, codigo, chamou, http in (("linux", s.JA_LIGADO, True, 412), ("linux", 1, True, 409),
+                                         ("windows", 0, False, 409)):
+            a, b = com(so, codigo)
+            with a, b as r, self.assertRaises(s.Falha) as erro:
+                s.pedir_energia("windows", recem_ligado=True)
+            self.assertEqual((r.called, erro.exception.codigo), (chamou, http))
+
     def test_sunshine_respondendo_lixo(self):
         with patch.object(s.urllib.request, "urlopen", side_effect=http.client.BadStatusLine("x")):
             self.assertIsNone(s.sunshine("linux"))

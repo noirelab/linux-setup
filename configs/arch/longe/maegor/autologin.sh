@@ -10,7 +10,7 @@ if [ "${1:-}" = desfazer ]; then
 fi
 # Sem o bloqueio instalado, não liga o login automático.
 [ -x "$casa/.local/bin/longe-bloquear" ] || { echo "falta o longe-bloquear" >&2; exit 1; }
-grep -q longe-bloquear "$casa/.config/hypr/config/autostart.lua" || { echo "o Hyprland não chama o longe-bloquear" >&2; exit 1; }
+grep -qE '^[^-]*exec_cmd.*longe-bloquear' "$casa/.config/hypr/config/autostart.lua" || { echo "o Hyprland não chama o longe-bloquear" >&2; exit 1; }
 grep -q '^\[Autologin\]$' "$conf" || { echo "não achei [Autologin] em $conf" >&2; exit 1; }
 # O bloqueio só existe no Hyprland deste usuário: outra sessão ou outro usuário abriria destravado.
 grep -qE '^Session=hyprland(\.desktop)?$' "$conf" || { echo "Session não é hyprland em $conf" >&2; exit 1; }
