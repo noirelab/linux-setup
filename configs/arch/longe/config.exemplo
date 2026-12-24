@@ -1,0 +1,9 @@
+# Copiar para ~/.config/longe/config (chmod 600) e preencher. Não versionar o preenchido.
+# Formato: NOME=valor, sem aspas nem espaços.
+LINUX_IP=100.x.y.z
+LINUX_USUARIO=usuario
+WINDOWS_IP=100.x.y.z
+WINDOWS_USUARIO=usuario
+MAC=aa:bb:cc:dd:ee:ff
+BROADCAST=192.168.0.255
+SSH_CHAVE=.ssh/maegor-dev

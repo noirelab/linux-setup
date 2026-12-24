@@ -620,6 +620,21 @@ if [ "$DISTRO" == "arch" ]; then
         echo "    - Audio deployed. Headset settings: ~/.config/wireplumber/wireplumber.conf.d/"
     fi
 
+    # Acesso remoto ao desktop: painel local + comando `longe`. O resto (Tailscale,
+    # Sunshine, WoL, login automatico, Windows) esta em docs/acesso-remoto.md
+    if confirm "Deploy remote access panel (longe)?"; then
+        sudo pacman -S --needed --noconfirm tailscale moonlight-qt
+        mkdir -p ~/longe ~/.config/longe ~/.config/systemd/user
+        cp -r "$SCRIPT_DIR/configs/arch/longe/"* ~/longe/
+        install -Dm755 ~/longe/longe ~/.local/bin/longe
+        # dados da casa: so no arquivo local, nunca no repo
+        [ -f ~/.config/longe/config ] || install -m 600 ~/longe/config.exemplo ~/.config/longe/config
+        ln -sfn ~/longe/longe-web.service ~/.config/systemd/user/longe-web.service
+        systemctl --user daemon-reload
+        systemctl --user enable longe-web.service
+        echo "    - longe deployed. Fill ~/.config/longe/config, then follow docs/acesso-remoto.md"
+    fi
+
     # chico.service runs ~/chico/chico-start.sh, so the unit alone does
     # nothing until the repo is cloned, its venv filled and the app shell built.
     # Rerunning updates it: pull, reinstall requirements, rebuild, restart.

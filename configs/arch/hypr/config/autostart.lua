@@ -2,6 +2,10 @@
 -- if you dont use UWSM add your auto start programs here, otherwise use XDG autostart https://wiki.archlinux.org/title/XDG_Autostart
 
 hl.on("hyprland.start", function ()
+    -- login automatico: bloqueia antes de abrir o resto
+    hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/longe-bloquear")
+    -- Sunshine para o acesso remoto (so onde estiver instalado); nao depende do graphical-session.target
+    hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start app-dev.lizardbyte.app.Sunshine.service'")
     -- opendeck starts hidden to tray (--hide); same env import chain as chico
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start opendeck.service'")
     -- elephant feeds walker (SUPER+Space); graphical-session.target never activates here

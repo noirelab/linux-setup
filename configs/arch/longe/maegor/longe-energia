@@ -1,0 +1,27 @@
+#!/bin/sh
+# Roda como root pelo painel longe. Aceita só as três ações abaixo.
+set -eu
+PATH=/usr/bin:/bin
+case "${1:-}" in
+  desligar) systemctl poweroff ;;
+  reiniciar) systemctl reboot ;;
+  windows)
+    id=$(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\{0,1\} *Windows Boot Manager.*/\1/p' | head -n1)
+    [ -n "$id" ] || { echo "Windows Boot Manager não encontrado na UEFI" >&2; exit 1; }
+    # O efibootmgr 18 não acha a entrada inativa (-a -b), então liga o bit direto na variável.
+    # Formato: 4 bytes de atributos do efivarfs, depois os da entrada; o bit 0 é "ativa".
+    var=/sys/firmware/efi/efivars/Boot$id-8be4df61-93ca-11d2-aa0d-00e098032b8c
+    byte=$(od -An -tu1 -j4 -N1 "$var" | tr -d ' ')
+    if [ $((byte & 1)) -eq 0 ]; then
+      tmp=$(mktemp)
+      trap 'rm -f "$tmp"' EXIT
+      { head -c4 "$var"; printf "\\$(printf %03o $((byte | 1)))"; tail -c+6 "$var"; } > "$tmp"
+      [ "$(wc -c < "$tmp")" -eq "$(wc -c < "$var")" ] || { echo "cópia da entrada saiu errada" >&2; exit 1; }
+      chattr -i "$var"
+      cat "$tmp" > "$var"   # o efivarfs exige uma escrita só
+    fi
+    efibootmgr -q -n "$id"
+    efibootmgr | grep -q "^BootNext: $id" || { echo "a UEFI não aceitou o BootNext" >&2; exit 1; }
+    systemctl reboot ;;
+  *) echo "uso: longe-energia desligar|reiniciar|windows" >&2; exit 2 ;;
+esac

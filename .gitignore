@@ -21,3 +21,6 @@ agy-oauth.json
 *.bak[0-9]
 *.bak-*
 *.pre-*
+
+# Claude Code skill trash
+configs/common/claude/skills/.trash/

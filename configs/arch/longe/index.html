@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>maegor</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark light;
+  --fundo: light-dark(#f6f7f6, #141716);
+  --sup: light-dark(#ffffff, #1c201e);
+  --borda: light-dark(#17201c26, #dfeee624);
+  --texto: light-dark(#18201c, #e9eeeb);
+  --fraco: light-dark(#55605a, #9da8a2);
+  --ok: light-dark(#17734a, #6fcf9c);
+  --aviso: light-dark(#8a5300, #e8b45c);
+  --erro: light-dark(#b3261e, #ff9a8f);
+  --raio: 8px;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--fundo); color: var(--texto); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 48px 24px; display: grid; gap: 40px; }
+h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.02em; font-weight: 650; text-wrap: balance; }
+h2 { font-size: 14px; font-weight: 600; color: var(--fraco); margin-bottom: 8px; }
+.maquina { color: var(--fraco); margin-bottom: 4px; }
+#detalhe { color: var(--fraco); margin-top: 8px; max-width: 60ch; min-height: 3em; }
+button { font: inherit; font-weight: 550; color: var(--texto); background: var(--sup);
+  border: 1px solid var(--borda); border-radius: var(--raio); min-height: 36px; padding: 0 14px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--fraco); }
+button:disabled { color: var(--fraco); cursor: not-allowed; opacity: .65; }
+button.primario { background: var(--texto); color: var(--fundo); border-color: var(--texto); min-height: 44px; padding: 0 22px; margin-top: 16px; }
+button.perigo { background: var(--erro); color: var(--fundo); border-color: var(--erro); }
+:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+#aviso { margin-top: 16px; color: var(--erro); }
+#aviso:empty { display: none; }
+ul, dl { list-style: none; padding: 0; border-top: 1px solid var(--borda); }
+li, dl > div { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 0; border-bottom: 1px solid var(--borda); }
+li > div { min-width: 0; }
+li p { color: var(--fraco); font-size: 14px; }
+li button { flex: none; }
+dl > div { padding: 8px 0; }
+dd { color: var(--fraco); text-align: right; }
+dd.ok { color: var(--ok); } dd.aviso { color: var(--aviso); }
+kbd { font: inherit; font-variant-numeric: tabular-nums; }
+dialog { margin: auto; width: min(440px, calc(100vw - 32px)); background: var(--sup); color: var(--texto);
+  border: 1px solid var(--borda); border-radius: 12px; padding: 24px; }
+dialog::backdrop { background: #000a; }
+dialog h2 { font-size: 20px; line-height: 1.2; color: var(--texto); }
+dialog p { color: var(--fraco); }
+dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+@media (max-width: 480px) { main { padding: 32px 16px; } button { min-height: 44px; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <p class="maquina">maegor-dev</p>
+    <div aria-live="polite">
+      <h1 id="titulo">Verificando…</h1>
+      <p id="detalhe"></p>
+    </div>
+    <button class="primario" id="principal" disabled>Conectar</button>
+    <p id="aviso" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>Energia</h2>
+    <ul>
+      <li><div><strong>Reiniciar no Windows</strong><p>Só no próximo boot. Depois, volta ao Limine.</p></div>
+        <button data-acao="windows" disabled>Reiniciar…</button></li>
+      <li><div><strong>Reiniciar no Linux</strong><p>Reinicia pelo menu normal do Limine.</p></div>
+        <button data-acao="reiniciar" disabled>Reiniciar…</button></li>
+      <li><div><strong>Desligar</strong><p id="dica-desligar">Fecha tudo e desliga a máquina.</p></div>
+        <button data-acao="desligar" disabled>Desligar…</button></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Conexão</h2>
+    <dl>
+      <div><dt>Sistema</dt><dd id="d-sistema">…</dd></div>
+      <div><dt>Sunshine</dt><dd id="d-sunshine">…</dd></div>
+      <div><dt>Rede deste notebook</dt><dd id="d-rede">…</dd></div>
+      <div><dt>Controle de energia</dt><dd id="d-energia">…</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Atalhos durante o stream</h2>
+    <dl>
+      <div><dt>Soltar ou prender o teclado</dt><dd><kbd>Ctrl+Alt+Shift+Z</kbd></dd></div>
+      <div><dt>Alternar tela cheia</dt><dd><kbd>Ctrl+Alt+Shift+X</kbd></dd></div>
+      <div><dt>Encerrar</dt><dd><kbd>Ctrl+Alt+Shift+Q</kbd></dd></div>
+    </dl>
+  </section>
+</main>
+
+<dialog id="confirma" aria-labelledby="c-titulo" aria-describedby="c-texto">
+  <h2 id="c-titulo"></h2>
+  <p id="c-texto"></p>
+  <form method="dialog">
+    <button value="nao" autofocus>Cancelar</button>
+    <button value="sim" class="perigo" id="c-sim"></button>
+  </form>
+</dialog>
+<script src="/painel.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[Unit]
+Description=Painel local do maegor-dev
+
+[Service]
+ExecStart=/usr/bin/python3 %h/longe/servidor.py
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

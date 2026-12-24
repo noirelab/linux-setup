@@ -97,6 +97,10 @@ sync ~/.gemini/config/agents "$CFG/common/antigravity/agents" && echo "    - Ant
 sync ~/.config/systemd/user "$CFG/common/systemd" --exclude='*.wants/'
 echo "    - systemd user units saved."
 
+# Acesso remoto: so o codigo. IPs, MAC e usuarios ficam em ~/.config/longe/config,
+# que nunca e salvo (este repo e publico).
+sync ~/longe "$CFG/arch/longe" && echo "    - longe (remote access) saved."
+
 # --- 5. CUSTOM SCRIPTS (~/.local/bin, text only) ---
 # The directory also holds ~200M of installed binaries (gh, uv, herdr...) and
 # symlinks into other install roots. Only hand-written scripts belong here.

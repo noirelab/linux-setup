@@ -1,0 +1,7 @@
+#!/bin/sh
+# Bloqueia a tela logo que o Hyprland abre por login automático.
+# Só não bloqueia se tiver certeza de que alguém digitou a senha (SDDM ou tty).
+servico=$(loginctl show-session "$XDG_SESSION_ID" -p Service --value 2>/dev/null)
+case "$servico" in sddm | login) exit 0 ;; esac
+# Se o bloqueio não funcionar, encerra a sessão em vez de deixá-la aberta.
+hyprlock --immediate-render || loginctl terminate-session "$XDG_SESSION_ID"

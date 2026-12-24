@@ -1,0 +1,7 @@
+#!/bin/sh
+# Abre o maegor em tela cheia, no sistema que estiver ligado, com Super e Alt+Tab indo para lá.
+. "$HOME/.config/longe/config" || exit 1
+ip=$LINUX_IP
+curl -s -o /dev/null -m 2 "http://$WINDOWS_IP:47989/serverinfo" && ip=$WINDOWS_IP
+exec moonlight stream --1080 --fps 60 --display-mode fullscreen \
+  --capture-system-keys always "$@" "$ip" Desktop
