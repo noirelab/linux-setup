@@ -33,7 +33,16 @@ echo "[+] Backing up Common Configs..."
 
 sync ~/.config/kitty        "$CFG/common/kitty"        && echo "    - Kitty saved."
 sync ~/.config/nvim         "$CFG/common/nvim"         && echo "    - Neovim saved."
-sync ~/.config/fish         "$CFG/common/fish"         && echo "    - Fish (config, functions, conf.d, variables) saved."
+# Local LLM functions are optional in setup.sh, so they live in common/local-llm.
+LLM_FISH=(basalt-up basalt-vigia ccl claude-local)
+LLM_EXCLUDES=("${LLM_FISH[@]/#/--exclude=}")
+sync ~/.config/fish         "$CFG/common/fish" \
+    "${LLM_EXCLUDES[@]/%/.fish}" --exclude='*.bak*' --exclude=completions/ \
+    --exclude=printcli.fish --exclude=cc-intelligent-ui.fish --exclude=he.fish --exclude=tosend.fish \
+    && echo "    - Fish (config, functions, conf.d, variables) saved."
+for f in "${LLM_FISH[@]}"; do
+    [ -f ~/.config/fish/functions/$f.fish ] && cp ~/.config/fish/functions/$f.fish "$CFG/common/local-llm/fish/"
+done
 [ -f ~/.bashrc ]     && cp ~/.bashrc     "$CFG/common/.bashrc"          && echo "    - .bashrc saved."
 [ -f ~/.tmux.conf ]  && mkdir -p "$CFG/common/tmux" && cp ~/.tmux.conf "$CFG/common/tmux/tmux.conf" && echo "    - Tmux saved."
 [ -f ~/Pictures/wallpaper.jpg ] && mkdir -p "$CFG/common/wallpapers" && cp ~/Pictures/wallpaper.jpg "$CFG/common/wallpapers/wallpaper.jpg" && echo "    - Wallpaper saved."
@@ -103,11 +112,12 @@ sync ~/longe "$CFG/arch/longe" && echo "    - longe (remote access) saved."
 
 # --- 5. CUSTOM SCRIPTS (~/.local/bin, text only) ---
 # The directory also holds ~200M of installed binaries (gh, uv, herdr...) and
-# symlinks into other install roots. Only hand-written scripts belong here.
+# symlinks into other install roots. Only the scripts already in the repo are
+# updated: to version a new one, copy it to configs/common/scripts by hand.
 mkdir -p "$CFG/common/scripts"
-rm -rf "$CFG/common/scripts"/*
-for f in ~/.local/bin/*; do
-    [ -f "$f" ] && [ ! -L "$f" ] && file -b "$f" | grep -qi 'text\|script' && cp "$f" "$CFG/common/scripts/"
+for f in "$CFG/common/scripts"/*; do
+    src=~/.local/bin/$(basename "$f")
+    [ -f "$f" ] && [ -f "$src" ] && [ ! -L "$src" ] && cp "$src" "$f"
 done
 sync ~/.local/bin/services "$CFG/common/scripts/services"
 echo "    - Custom scripts saved ($(ls "$CFG/common/scripts" | wc -l) entries)."
@@ -119,11 +129,8 @@ echo "[+] Backing up extra app configs..."
 [ -f ~/.config/mimeapps.list ] && cp ~/.config/mimeapps.list "$CFG/common/mimeapps.list" && echo "    - Default-app MIME associations saved."
 sync ~/.config/btop      "$CFG/common/btop"      && echo "    - btop saved."
 sync ~/.config/alacritty "$CFG/common/alacritty" && echo "    - Alacritty saved."
-sync ~/.config/herdr     "$CFG/common/herdr" \
-    --exclude='*.log' --exclude='*.sock' --exclude='release-notes.json' --exclude='.plugins.lock' \
-    --exclude='session.json' \
-    && echo "    - herdr config saved."
-sync ~/.config/opendeck  "$CFG/common/opendeck" --exclude=plugins/ && echo "    - OpenDeck profiles saved."
+# settings/ holds plugin credentials (the Spotify one has tokens): never saved.
+sync ~/.config/opendeck  "$CFG/common/opendeck" --exclude=plugins/ --exclude=settings/ && echo "    - OpenDeck profiles saved."
 # Audio: WirePlumber rules (Redragon headset soft-mixer + dither), EasyEffects
 # input presets and settings (mic RNNoise), yt-dlp defaults (node runtime, mp4).
 sync ~/.config/wireplumber/wireplumber.conf.d "$CFG/common/wireplumber/wireplumber.conf.d" && echo "    - WirePlumber rules saved."

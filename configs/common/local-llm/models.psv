@@ -1,0 +1,14 @@
+# Models offered by install.sh, best first. Sizes and limits come from the Basalt 0.10.0 docs.
+# name|HF repo|file|download GB|min VRAM MiB|min RAM MiB|note|server flags
+# Min VRAM is the card's class (16 GB cards report about 16300 MiB), min RAM leaves room for the system.
+Qwen3.8-27B|jesdga/Qwen3.8-27B-Basalt|Qwen3.8-27B-QUASAR-NVFP4.basalt|21.1|23500|15000|dense, images|--kv int8 --max-context 65536 --vision dynamic
+Qwen4-35B-A3B NVFP4|jesdga/Qwen4-35B-A3B-Basalt|Qwen4-35B-A3B-NVFP4.basalt|34.4|15500|31000|images, 131K context, tested on an RTX 5060 Ti 16 GB|--kv int8 --max-context 131072 --vision dynamic
+Qwen4-35B-A3B STQ 3.0|florian862-art/Qwen4-35B-A3B-STQ-Basalt|Qwen4-35B-A3B-STQ-3.000bpw-16GB.basalt|28.5|15500|23000|images, community pack, less RAM|--kv nvfp4 --max-context 262144 --ple-io direct --vision dynamic
+Qwen4-35B-A3B STQ 2.75|florian862-art/Qwen4-35B-A3B-STQ-Basalt|Qwen4-35B-A3B-STQ-2.750bpw-12GB.basalt|27.5|11500|23000|images, community pack|--kv nvfp4 --max-context 131072 --ple-io direct --vision dynamic
+Qwen4-35B-A3B STQ 2.5|florian862-art/Qwen4-35B-A3B-STQ-Basalt|Qwen4-35B-A3B-STQ-2.500bpw-8GB.basalt|26.5|7500|23000|images, community pack, only 32K context|--kv nvfp4 --max-context 32768 --drafter mtp --ple-io direct --vision dynamic
+Gemma 4 31B|jesdga/Gemma-4-Basalt|Gemma-4-31B-it-NVFP4-F8.basalt|26.1|31500|15000|dense, images|--kv fp8 --max-context 131072 --vision dynamic
+Gemma 4 26B A4B|jesdga/Gemma-4-Basalt|Gemma-4-26B-A4B-it-NVFP4-F8.basalt|18.4|15500|31000|images|--kv fp8 --max-context 131072 --vision dynamic
+Gemma 4 12B|jesdga/Gemma-4-Basalt|Gemma-4-12B-it-F8.basalt|14.4|15500|15000|text only, smallest download|--kv fp8 --max-context 131072
+Muse Glimmer 1.5 30B|jesdga/Muse-Glimmer-1.5-Basalt|Muse-Glimmer-1.5-30B-NVFP4.basalt|19.3|23500|15000|images, video|--kv int8 --max-context 131072 --vision dynamic
+Inkling 2 Mini|jesdga/Inkling-2-Mini-Basalt|Inkling-2-Mini-NVFP4-MX8.basalt|19.6|15500|31000|images|--kv fp8 --max-context 65536 --vision dynamic
+Qwen3.6-35B-A3B|jesdga/Qwen3.6-35B-A3B-Basalt|Qwen3.6-35B-A3B-NVFP4.basalt|22.6|31500|15000|images|--kv int8 --max-context 131072 --vision dynamic

@@ -156,8 +156,8 @@ mint-setup/
     │   ├── vscode/       # VS Code User: settings, keybindings, mcp, snippets
     │   ├── btop/         # btop.conf + theme
     │   ├── alacritty/    # alacritty.toml + Noctalia theme
-    │   ├── opendeck/     # OpenDeck profiles + plugin settings (plugins/ excluded)
-    │   ├── herdr/        # config.toml
+    │   ├── opendeck/     # OpenDeck profiles (plugins/ and new settings/ files excluded: they hold credentials)
+    │   ├── local-llm/    # optional local model for Claude Code: install.sh (Basalt), models.psv, fish/
     │   ├── codex/        # config.toml
     │   ├── mimeapps.list # default-app associations (Firefox, streamdeck handlers)
     │   ├── .gitconfig
@@ -311,8 +311,9 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.claude/plugins/*.json` | `configs/common/claude/plugins/` (manifests only) |
 | `~/.gemini/config/{agents/,hooks.json}` | `configs/common/antigravity/` (skills and `AGENTS.md` are symlinks recreated by `setup.sh`) |
 | `~/.config/systemd/user/*.service` | `configs/common/systemd/` |
-| `~/.local/bin/` (text scripts only) | `configs/common/scripts/` |
-| `~/.config/{btop,alacritty,opendeck,herdr}/` | `configs/common/*/` |
+| `~/.local/bin/` (only the scripts already in the repo) | `configs/common/scripts/` |
+| `~/.config/fish/functions/{ccl,claude-local,basalt-up,basalt-vigia}.fish` | `configs/common/local-llm/fish/` |
+| `~/.config/{btop,alacritty,opendeck}/` | `configs/common/*/` |
 | `~/.config/Code/User/{settings,keybindings,mcp}.json` + `snippets/` | `configs/common/vscode/User/` |
 | `~/.gitconfig`, `~/.config/mimeapps.list` | `configs/common/` |
 | `~/.codex/config.toml` | `configs/common/codex/` |
@@ -329,7 +330,8 @@ system propagate into the repo and no build output is ever vendored.
 `gstack` / `seo` skills. Those are reinstalled, not versioned. Also excluded as
 machine-local secrets: `~/.config/rclone/rclone.conf` (cloud credentials),
 `~/.config/gcloud/`, `~/.config/kdeconnect/`, `~/.codex/auth.json`, browser
-profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
+profiles, `~/.config/opendeck/plugins/` (121M plugin cache) and `~/.config/opendeck/settings/`
+(plugin credentials).
 
 ## Workflow
 

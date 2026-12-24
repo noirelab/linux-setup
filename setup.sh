@@ -400,6 +400,14 @@ EOF
     fi
 fi
 
+# --- 3.75 LOCAL LLM ---
+# Optional: Claude Code on a local model (Basalt server, fish function ccl). Shows
+# the models that fit this GPU and RAM and downloads the chosen one (14 to 34 GB).
+if confirm "Configure a local LLM for Claude Code (needs an NVIDIA RTX 50 card)?"; then
+    bash "$SCRIPT_DIR/configs/common/local-llm/install.sh" \
+        || echo -e "${YELLOW}    ! Local LLM not configured, see the message above.${NC}"
+fi
+
 # --- 3.8 CLAUDE PREVIEW ---
 # Live preview of documents, diagrams and sites in a kitty split next to Claude
 # Code. Runs after 3.7 because that one overwrites settings.json, and install.sh
