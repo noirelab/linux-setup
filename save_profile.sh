@@ -32,6 +32,7 @@ sync() {
 echo "[+] Backing up Common Configs..."
 
 sync ~/.config/kitty        "$CFG/common/kitty"        && echo "    - Kitty saved."
+sync ~/.config/nvim         "$CFG/common/nvim"         && echo "    - Neovim saved."
 sync ~/.config/fish         "$CFG/common/fish"         && echo "    - Fish (config, functions, conf.d, variables) saved."
 [ -f ~/.bashrc ]     && cp ~/.bashrc     "$CFG/common/.bashrc"          && echo "    - .bashrc saved."
 [ -f ~/.tmux.conf ]  && mkdir -p "$CFG/common/tmux" && cp ~/.tmux.conf "$CFG/common/tmux/tmux.conf" && echo "    - Tmux saved."

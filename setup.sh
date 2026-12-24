@@ -207,6 +207,17 @@ if confirm "Install Kitty & Nerd Fonts?"; then
     fi
 fi
 
+# --- 2.4 EDITOR (Neovim) ---
+# The config uses the built-in plugin manager (vim.pack, Neovim 0.12+), so only
+# Arch gets it: the apt package is too old.
+if [ "$DISTRO" == "arch" ] && confirm "Install Neovim (config, plugins and Java highlighting)?"; then
+    echo -e "${GREEN}[+] Installing Neovim...${NC}"
+    sudo pacman -S --needed --noconfirm neovim tree-sitter-cli base-devel git wl-clipboard python jdk21-openjdk
+    mkdir -p ~/.config/nvim
+    cp -r "$SCRIPT_DIR/configs/common/nvim/." ~/.config/nvim/
+    echo "    - Config deployed. Plugins are downloaded on the first run of nvim."
+fi
+
 # --- 2.5 TERMINAL TOOLS (Tmux) ---
 if confirm "Install Tmux?"; then
     echo -e "${GREEN}[+] Installing Tmux...${NC}"

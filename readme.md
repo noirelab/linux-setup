@@ -75,6 +75,7 @@ The installer walks you through each section with y/n prompts.
 | **Bash** | 680+ line custom `.bashrc` — zoxide, eza, bat, rg, fzf, trash-cli, 80+ aliases, archive helpers, Docker clean, auto-startx |
 | **Prompt** | `fish-pure-prompt` (Starship removed) |
 | **Tmux** | Prefix `Ctrl-b`, `\|`/`-` splits, vi copy mode, mouse, 10k history |
+| **Neovim** | Arch only. Kanagawa Dragon, file tree, buffer tabs, status line, mouse selection copies, Claude Code panel with file following and line annotations. Shortcuts in [`docs/neovim.md`](docs/neovim.md) |
 | **Nerd Fonts** | FiraCode + JetBrains Mono (Arch via pacman, Debian downloaded manually) |
 | **Claude Code** | CLI installed via `curl`, then `~/.agents` rules (linked into Claude, Codex and Antigravity), active and parked skills, hooks, agents, commands and `settings.json` restored from the repo |
 | **Claude shortcuts** | `cc` runs `claude --dangerously-skip-permissions`; `cc2` does the same with `CLAUDE_CONFIG_DIR=~/.claude-conta2`, a second Claude account with its own login and usage. Defined for fish (`config.fish` abbr + `functions/cc2.fish`) and bash (`.bashrc`) |
