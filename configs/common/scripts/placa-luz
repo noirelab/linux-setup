@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Apaga a luz da placa-mãe ASUS (AURA USB 0b05:19af) com o PC desligado.
+
+Grava "apagado" no efeito de desligamento do controlador e não mexe na luz
+com o PC ligado, sem depender da opção de LED da BIOS. Protocolo conforme o
+AsusAuraMainboardController do OpenRGB.
+Uso: placa-luz [--info] [--sempre]
+"""
+import argparse
+import glob
+import os
+import select
+import sys
+import time
+
+REPORT = 0xEC
+TAMANHO = 65
+MODO_APAGADO = 0x00
+TIPOS = {0x10: "fixo", 0x20: "ARGB"}
+MAX_CANAIS = 16
+
+
+def achar_controlador():
+    for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            with open(f"{d}/device/uevent") as f:
+                if "HID_ID=0003:00000B05:000019AF" in f.read().splitlines():
+                    return "/dev/" + os.path.basename(d)
+        except OSError:
+            continue
+    return None
+
+
+def enviar(fd, *dados):
+    os.write(fd, bytes([REPORT, *dados]).ljust(TAMANHO, b"\0"))
+
+
+def ler(fd, segundos):
+    if select.select([fd], [], [], segundos)[0]:
+        return os.read(fd, TAMANHO).ljust(TAMANHO, b"\0")
+    return None
+
+
+def perguntar(fd, resposta, *pedidos):
+    """Envia os pedidos e devolve a resposta esperada, ou None."""
+    while ler(fd, 0.01):
+        pass
+    for p in pedidos:
+        enviar(fd, *p)
+    fim = time.monotonic() + 1
+    while (resta := fim - time.monotonic()) > 0:
+        r = ler(fd, resta)
+        if r and r[0] == REPORT and r[1] == resposta:
+            return r
+    return None
+
+
+def ler_canais(fd):
+    canais = []
+    for canal in range(MAX_CANAIS):
+        r = perguntar(fd, 0x31, (0x31, canal), (0xB1,))
+        if r is None or r[2] != canal or r[3] == 0:
+            break
+        canais.append((canal, r[3]))
+    return canais
+
+
+def apagar(fd, canais, leds, desligado):
+    for canal in canais:
+        enviar(fd, 0x35, canal, 0x00, desligado, MODO_APAGADO)
+        time.sleep(0.02)
+    mascara = (1 << min(leds, 16)) - 1
+    if mascara:
+        enviar(fd, 0x36, mascara >> 8, mascara & 0xFF, desligado)
+        time.sleep(0.02)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--info", action="store_true", help="Só mostra o controlador, não grava nada")
+    a.add_argument("--sempre", action="store_true", help="Apaga também com o PC ligado")
+    o = a.parse_args()
+
+    no = achar_controlador()
+    if no is None:
+        sys.exit("placa-luz: controlador AURA 0b05:19af não encontrado")
+    fd = os.open(no, os.O_RDWR)
+    try:
+        versao = perguntar(fd, 0x02, (0x82,))
+        tabela = perguntar(fd, 0x30, (0xB0,))
+        if versao is None or tabela is None:
+            sys.exit("placa-luz: o controlador não respondeu, nada foi gravado")
+        argb, leds, rgb = tabela[4 + 0x02], tabela[4 + 0x1B], tabela[4 + 0x1D]
+        canais = ler_canais(fd)
+        nome = versao[2:18].split(b"\0")[0].decode("ascii", "replace")
+        lista = ", ".join(f"{c}={TIPOS.get(t & 0xF0, hex(t))}" for c, t in canais)
+        print(f"firmware {nome}, {leds} LEDs fixos, {rgb} conectores RGB, {argb} ARGB, canais: {lista or 'não informados'}")
+        if o.info:
+            return
+        # Firmware antigo não descreve os canais: um fixo (se houver) mais um por conector ARGB
+        numeros = [c for c, _ in canais] or list(range(min(argb + (leds > 0), MAX_CANAIS)))
+        if not numeros:
+            sys.exit("placa-luz: nenhum canal de luz, nada foi gravado")
+        if o.sempre:
+            apagar(fd, numeros, leds, 0)
+        apagar(fd, numeros, leds, 1)
+        enviar(fd, 0x3F, 0x55)  # grava na memória do controlador
+        time.sleep(0.1)
+        print("comando gravado: luz apagada " + ("sempre" if o.sempre else "com o PC desligado"))
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    main()

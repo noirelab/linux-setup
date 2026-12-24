@@ -169,6 +169,7 @@ if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ]; then
     sync ~/.config/uwsm     "$CFG/arch/uwsm"     && echo "    - UWSM env saved."
     sync ~/.config/xkb      "$CFG/arch/xkb"      && echo "    - XKB layouts saved."
     [ -f /etc/systemd/system/teclado-cor.service ] && mkdir -p "$CFG/arch/teclado-cor" && cp /etc/systemd/system/teclado-cor.service "$CFG/arch/teclado-cor/" && echo "    - Keyboard backlight unit saved."
+    [ -f /etc/systemd/system/placa-luz.service ] && mkdir -p "$CFG/arch/placa-luz" && cp /etc/systemd/system/placa-luz.service "$CFG/arch/placa-luz/" && echo "    - Motherboard LED unit saved."
 
     if [ -d /usr/share/sddm/themes/custom ]; then
         mkdir -p "$CFG/arch/sddm"

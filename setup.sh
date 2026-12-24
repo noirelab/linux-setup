@@ -605,6 +605,19 @@ if [ "$DISTRO" == "arch" ]; then
         fi
     fi
 
+    # ASUS motherboard (AURA USB 0b05:19af): LEDs always off, running or powered down
+    if confirm "Install motherboard LED service (ASUS AURA, always off)?"; then
+        if sudo install -m 755 "$SCRIPT_DIR/configs/common/scripts/placa-luz" /usr/local/bin/placa-luz \
+            && sudo install -m 644 "$SCRIPT_DIR/configs/arch/placa-luz/placa-luz.service" /etc/systemd/system/placa-luz.service \
+            && sudo systemctl daemon-reload \
+            && sudo systemctl enable placa-luz.service \
+            && sudo systemctl restart placa-luz.service; then
+            echo "    - placa-luz enabled."
+        else
+            echo -e "${YELLOW}    - placa-luz: install failed, see the output above.${NC}"
+        fi
+    fi
+
     # Audio: Redragon headset (WirePlumber soft-mixer + dither, hardware levels via
     # redragon-hw-volume.service) and mic noise reduction (EasyEffects, preset voz-limpa)
     if confirm "Deploy audio config (headset, EasyEffects)?"; then

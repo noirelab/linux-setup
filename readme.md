@@ -178,6 +178,7 @@ mint-setup/
     │   ├── uwsm/         # session env (BROWSER=firefox, ...)
     │   ├── xkb/          # symbols/bransi: Brazilian layout for ANSI keyboards
     │   ├── teclado-cor/  # system unit: fixed backlight color on the AULA F99 Pro
+    │   ├── placa-luz/    # system unit: ASUS motherboard LEDs always off
     │   └── sddm/
     └── mint/             # Linux Mint
         └── opacify_windows.sh
@@ -320,6 +321,7 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.config/noctalia/` | `configs/arch/noctalia/` (Arch only) |
 | `~/.config/{rofi,dunst,gtk-3.0,uwsm,xkb}/` | `configs/arch/*/` (Arch only) |
 | `/etc/systemd/system/teclado-cor.service` | `configs/arch/teclado-cor/` (Arch only) |
+| `/etc/systemd/system/placa-luz.service` | `configs/arch/placa-luz/` (Arch only) |
 | `/usr/share/sddm/themes/custom/` | `configs/arch/sddm/` (Arch only) |
 
 **Never saved:** `node_modules/`, `.venv/`, `ms-playwright/`, `__pycache__/`,
@@ -353,6 +355,7 @@ profiles, and `~/.config/opendeck/plugins/` (121M plugin cache).
 - **NVIDIA GPU** — Hyprlock disables blur to prevent NVIDIA flickering; `AQ_DRM_NO_ATOMIC` and `WLR_NO_HARDWARE_CURSORS` are set in the Hyprland environment.
 - **Keyboard layout:** Set to Brazilian (`kb_layout = br`) in Hyprland. Edit `configs/arch/hypr/config/inputs.lua` to change. ANSI keyboards listed there use the custom `bransi` layout (`configs/arch/xkb/symbols/bransi`): the key right of the period types `/` and `?` (`;` `:` with AltGr), Right Shift types `:` (and `;` with Left Shift), and the numpad dot types `.`.
 - **Keyboard backlight (AULA F99 Pro)**: `teclado-cor` streams a fixed color through the 2.4G receiver (USB `3554:fa09`), since the keyboard has no white of its own. It only sends the live lighting command, so nothing is stored in the keyboard and its own lighting returns when the service stops. The system unit runs the root-owned copy in `/usr/local/bin`, so rerun `setup.sh` after editing the script or the color. To tune: stop `teclado-cor.service`, then run `sudo teclado-cor 3fffa7 --ajustar`.
+- **Motherboard LEDs (ASUS AURA USB `0b05:19af`)**: `placa-luz --sempre` stores "off" both as the running effect and as the shutdown effect, so the BIOS LED option is not needed. The unit rewrites it once per boot. Without `--sempre` only the powered-down lighting is turned off; `sudo placa-luz --info` only prints the controller layout. The red diagnostic LEDs are not part of AURA and keep working.
 - **User paths** — Some configs reference `/home/noirelab/`. Adjust if your username differs.
 - **Noctalia replaced Waybar** — the bar/shell in use is Noctalia. The old Waybar config and its `cpu.sh` / `gpu.sh` / `window.sh` scripts are no longer versioned.
 - **Noctalia: `settings.toml` overrides `config.toml`** — `~/.local/state/noctalia/settings.toml` is written by Noctalia's settings UI and wins over keys of the same name in `config.toml` (for example `[dock] pinned`). It is not versioned here. If a `config.toml` change has no effect, check that file first; remove the matching section from it (with Noctalia closed) so `config.toml` rules again.

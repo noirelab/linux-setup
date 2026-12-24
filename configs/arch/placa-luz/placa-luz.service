@@ -1,0 +1,18 @@
+[Unit]
+Description=Apaga a luz da placa-mãe ASUS, com o PC ligado ou desligado
+
+[Service]
+Type=oneshot
+# Grava uma vez por boot, caso a BIOS ou outro sistema tenha mudado o efeito
+ExecStart=/usr/bin/python3 -I /usr/local/bin/placa-luz --sempre
+DevicePolicy=closed
+DeviceAllow=char-hidraw rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target
