@@ -56,6 +56,8 @@ local s = {
   batteryPct = nil, batteryStatus = "",
   -- tela: monitores DDC/CI (nil ate o primeiro ddcutil detect) e janelas do Hyprland
   monitors = nil, windows = {}, winOrig = {},
+  -- calendario: setView e onOpen poem na data de hoje
+  calYear = nil, calMonth = nil, calSel = nil, calEvents = {}, calStatus = "",
 }
 
 local function sh(cmd, cb)
@@ -84,6 +86,7 @@ end
 -- ---------- Leituras ----------
 
 local refreshMedia
+local refreshCalendar
 
 local function refreshNotifState()
   local dir = noctalia.getenv("HOME") or ""
@@ -228,6 +231,8 @@ local function refreshBluetooth()
     s.bluetooth = out:find("POWER=1", 1, true) ~= nil
     local devices = {}
     for mac, p, c, name in out:gmatch("DEV|([^|]+)|(%d)|(%d)|([^\n]*)") do
+      -- o nome vem do aparelho e pode forjar linhas: so passa endereco valido
+      if not mac:match("^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$") then continue end
       -- sem nome o BlueZ repete o MAC com tracos: nao serve para escolher
       if p == "1" or name ~= mac:gsub(":", "-") then
         table.insert(devices, { mac = mac, paired = p == "1", connected = c == "1", name = name })
@@ -443,7 +448,8 @@ local function refreshView()
   elseif view == "bluetooth" then refreshBluetooth()
   elseif view == "notifications" then refreshNotifications()
   elseif view == "media" then refreshMedia()
-  elseif view == "power" then refreshPower() end
+  elseif view == "power" then refreshPower()
+  elseif view == "calendar" then refreshCalendar() end
 end
 
 local REFRESH_EVERY = { home = 2, audio = 2, network = 6, bluetooth = 5, notifications = 5, media = 1, power = 5, calendar = 60, display = 4 }
@@ -832,8 +838,7 @@ local function bluetoothView()
       found[#found + 1] = listRow("bluetooth", d.name, "Disponível", false, ui.button({
         text = "Parear", variant = "ghost", controlSize = "sm",
         onClick = function()
-          -- mac vem do regex do bluetoothctl, so hex e ':'
-          noctalia.runAsync(`bluetoothctl pair {d.mac} && bluetoothctl trust {d.mac} && bluetoothctl connect {d.mac}`, function() refreshBluetooth() end)
+          noctalia.runAsync({ "sh", "-c", 'bluetoothctl pair "$1" && bluetoothctl trust "$1" && bluetoothctl connect "$1"', "sh", d.mac }, function() refreshBluetooth() end)
         end,
       }))
       continue
@@ -1098,12 +1103,13 @@ local function daysIn(year, month)
   return ({ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })[month]
 end
 
--- Eventos do Google Calendar via gcal.py (endereco iCal secreto em ~/.config/noctalia/gcal.urls)
+-- Eventos do Google Calendar via gcal.py (endereco iCal secreto em ~/.config/noctalia/gcal.urls).
+-- /usr/bin/python3: as bibliotecas vem do pacman, e o PATH pode ter o python do miniconda antes
 refreshCalendar = function()
   local y, m = s.calYear, s.calMonth
-  sh(`test -f "$HOME/.config/noctalia/gcal.urls" || \{ echo NOURLS; exit 0; }; python3 "{GCAL}" {y} {m} 2>/dev/null`, function(out, code)
+  sh(`test -f "$HOME/.config/noctalia/gcal.urls" || \{ echo NOURLS; exit 0; }; /usr/bin/python3 "{GCAL}" {y} {m} 2>/dev/null`, function(out, code)
     if y ~= s.calYear or m ~= s.calMonth then return end
-    if out:find("NOURLS", 1, true) then
+    if trim(out) == "NOURLS" then
       s.calEvents, s.calStatus = {}, "Google Calendar não conectado"
       return
     end
@@ -1111,16 +1117,17 @@ refreshCalendar = function()
       s.calStatus = "Erro ao ler a agenda"
       return
     end
-    local byDay = {}
+    local byDay, warning = {}, ""
     for line in out:gmatch("[^\n]+") do
       local e = noctalia.json.decode(line)
+      if type(e) == "table" and e.warning then warning = e.warning end
       if type(e) == "table" and e.date then
         local d = tonumber(e.date:sub(9, 10))
         byDay[d] = byDay[d] or {}
         table.insert(byDay[d], e)
       end
     end
-    s.calEvents, s.calStatus = byDay, ""
+    s.calEvents, s.calStatus = byDay, warning
   end)
 end
 
@@ -1189,15 +1196,16 @@ local function calendarView()
     ui.button({ glyph = "chevron-up", variant = "ghost", controlSize = "sm", tooltip = "Mês anterior", onClick = function() shiftMonth(-1) end }),
     ui.button({ glyph = "chevron-down", variant = "ghost", controlSize = "sm", tooltip = "Próximo mês", onClick = function() shiftMonth(1) end }),
   })
+  -- Aviso so entra quando existe: um spacer aqui dividiria a altura com a lista
+  local side = { ui.row({ paddingH = 4 }, { heading(dayTitle) }) }
+  if #rows > 0 and s.calStatus ~= "" then side[#side + 1] = muted(s.calStatus, 11) end
+  side[#side + 1] = listBox({ agenda }, `{y}-{m}-{sel}-{#rows}-{s.calStatus}`)
   return ui.column({ gap = 10, flexGrow = 1 }, {
     header(`{month} de {y}`, right),
     ui.row({ gap = 12, align = "start", flexGrow = 1 }, {
       -- A chave muda com o mes: 5 ou 6 semanas, sem reaproveitar linhas da grade anterior
       surface(ui.column, { gap = 2, padding = 10, radius = 18, key = `cal-{y}-{m}` }, weeks),
-      ui.column({ gap = 6, flexGrow = 1 }, {
-        ui.row({ paddingH = 4 }, { heading(dayTitle) }),
-        listBox({ agenda }, `{y}-{m}-{sel}-{#rows}-{s.calStatus}`),
-      }),
+      ui.column({ gap = 6, flexGrow = 1 }, side),
     }),
   })
 end
@@ -1261,8 +1269,14 @@ render = function()
   panel.render(ui.column({ padding = 16, flexGrow = 1, key = view }, { (BUILDERS[view] or homeView)() }))
 end
 
+local function calendarToday()
+  local t = os.date("*t")
+  s.calYear, s.calMonth, s.calSel, s.calEvents = t.year, t.month, t.day, {}
+end
+
 function setView(id)
   view = id
+  if id == "calendar" then calendarToday() end
   ticks = 0
   refreshView()
   render()
@@ -1363,6 +1377,7 @@ function onOpen(context)
   if s.fullname == "" then
     sh("getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1", function(out) s.fullname = trim(out) end)
   end
+  calendarToday()
   panel.setWantsSecondTicks(true)
   cpuHistory = {}
   sampleCpu()
