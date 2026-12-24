@@ -972,6 +972,29 @@ function Invoke-SectionDesktop {
     else { Write-Info 'OpenDeck não encontrado: rode a seção apps e depois esta de novo para o autostart dele.' }
     Write-Info 'OpenLogi já se registra sozinho na inicialização. Spotify fica desligado (escolha feita neste Windows).'
 
+    Write-Step 'RGB: atalho liga/desliga na área de trabalho e apagado no login'
+    $rgbDst = Join-Path $LocalBin 'rgb.ps1'
+    Copy-RepoFile (Join-Path $WinCfg 'scripts\rgb.ps1') $rgbDst -NoBackup
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    if ($script:WS.FakeHome) { $desktopDir = Join-Path $TargetHome 'Desktop' }
+    $rgbArgs = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $rgbDst
+    New-Shortcut -Path (Join-Path $desktopDir 'Luzes RGB.lnk') -Target (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Arguments $rgbArgs -WindowStyle 7
+    $rgbTask = 'win-setup rgb no login'
+    $existing = $null
+    try { $existing = Get-ScheduledTask -TaskName $rgbTask -ErrorAction Stop } catch { }
+    if ($existing) { Write-Info "Tarefa '$rgbTask' já existe." }
+    else {
+        Invoke-SystemAction "tarefa agendada '$rgbTask' (ao entrar no Windows)" {
+            $user = '{0}\{1}' -f $env:USERDOMAIN, $env:USERNAME
+            $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "$rgbArgs -Acao desligar"
+            $trg = New-ScheduledTaskTrigger -AtLogOn -User $user
+            $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+            $pr = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+            Register-ScheduledTask -TaskName $rgbTask -Action $act -Trigger $trg -Settings $set -Principal $pr -Force | Out-Null
+            Write-Info "Tarefa '$rgbTask' criada."
+        } | Out-Null
+    }
+
     Write-Step 'Atalhos do Windows que o GlazeWM/AutoHotkey assumem'
     # Win+C/D/F/G/J/M/P/Q/S/T/W/Z deixam de ser do Windows (Win+E, V, L, X, ., Tab continuam nativos)
     Set-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'DisabledHotkeys' 'CDFGJMPQSTWZ' 'String'
