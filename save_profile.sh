@@ -168,7 +168,7 @@ if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ]; then
     # systeminfo reports configProvider: lua). Only the Lua tree is live.
     sync ~/.config/hypr     "$CFG/arch/hypr" --exclude=source/ --exclude=hyprland.conf \
         && echo "    - Hyprland (Lua config) saved."
-    sync ~/.config/noctalia "$CFG/arch/noctalia" --exclude=agy-oauth.json --exclude=gcal.urls && echo "    - Noctalia (config + plugins) saved."
+    sync ~/.config/noctalia "$CFG/arch/noctalia" --exclude=agy-oauth.json --exclude='gcal.urls*' && echo "    - Noctalia (config + plugins) saved."
     sync ~/.config/rofi     "$CFG/arch/rofi"     && echo "    - Rofi saved."
     sync ~/.config/walker   "$CFG/arch/walker"   && echo "    - Walker (theme nava) saved."
     sync ~/.config/dunst    "$CFG/arch/dunst"    && echo "    - Dunst saved."

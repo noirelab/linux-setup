@@ -11,7 +11,7 @@ __pycache__/
 configs/common/claude/settings.local.json
 
 # Secret Google Calendar iCal address: never commit
-gcal.urls
+gcal.urls*
 
 # agy's OAuth client for the Noctalia usage plugin: never commit
 agy-oauth.json

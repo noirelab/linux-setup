@@ -57,17 +57,12 @@ tmux new-session -d -s "$s" -c "$dir" \
     --settings '{"enabledPlugins":{"telegram@claude-plugins-official":true}}' \
     "${conv[@]}"
 
-# A sessão de origem já roda nesta pasta, então o "confiar nesta pasta?" já foi
-# respondido por você; a cópia responde "sim" uma única vez. Se perguntar de novo, para.
-answered=0
+# Confiar na pasta libera os hooks do projeto: quem responde é o usuário, nunca o script.
 for _ in $(seq 1 30); do
   tmux has-session -t "$s" 2>/dev/null || { echo "FALHOU: a sessão fechou logo ao abrir."; exit 1; }
   if tmux capture-pane -p -t "$s" | grep -q "trust this folder"; then
-    if [ $answered = 1 ]; then
-      echo "CONFIAR: o Claude pediu para confiar em $dir. Rode tmux attach -t $s, escolha 'Yes, I trust this folder' e saia com Ctrl+b d."
-      exit 3
-    fi
-    tmux send-keys -t "$s" Down Enter; answered=1; sleep 2; continue
+    echo "CONFIAR: o Claude pediu para confiar em $dir. Rode tmux attach -t $s, escolha 'Yes, I trust this folder' se confiar na pasta e saia com Ctrl+b d."
+    exit 3
   fi
   cur=$(cat "$pidf" 2>/dev/null || true)
   [ -n "$cur" ] && [ "$cur" != "$old_pid" ] && break

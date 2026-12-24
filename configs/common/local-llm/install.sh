@@ -63,24 +63,31 @@ if ! command -v uv >/dev/null; then
     command -v pacman >/dev/null || die "install uv first: https://docs.astral.sh/uv/"
     sudo pacman -S --needed --noconfirm uv
 fi
-if ! ldconfig -p | grep -q 'libcublas\.so\.13' && [ ! -e /opt/cuda/lib64/libcublas.so.13 ]; then
+libs=$(ldconfig -p) # captured first: grep -q on the pipe trips pipefail
+if [[ $libs != *libcublas.so.13* ]] && [ ! -e /opt/cuda/lib64/libcublas.so.13 ]; then
     command -v pacman >/dev/null || die "install the CUDA 13 toolkit first."
     echo "Installing the CUDA toolkit (about 6 GB on disk)..."
     sudo pacman -S --needed --noconfirm cuda
 fi
 
 # --- Basalt ---
-if [ ! -x "$BASALT/bin/basalt" ]; then
+if [ "$("$BASALT/bin/basalt" --version 2>/dev/null)" != "v$VERSION" ]; then
     pkg=basalt-v$VERSION-linux-x64
-    tmp=$(mktemp -d)
+    mkdir -p "$(dirname "$BASALT")"
+    tmp=$(mktemp -d "$BASALT.XXXXXX") # same disk: a finished install is moved into place at once
     trap 'rm -rf "$tmp"' EXIT
     curl -fL --progress-bar -o "$tmp/$pkg.tar.gz" \
         "https://github.com/jesdga95/basalt/releases/download/v$VERSION/$pkg.tar.gz"
     echo "$SHA256  $tmp/$pkg.tar.gz" | sha256sum -c --quiet || die "checksum mismatch, nothing installed."
-    mkdir -p "$BASALT"
-    tar -xzf "$tmp/$pkg.tar.gz" -C "$BASALT" --strip-components=1
+    tar -xzf "$tmp/$pkg.tar.gz" -C "$tmp"
+    if [ -e "$BASALT" ]; then
+        old=$BASALT.old-$(date +%Y%m%d-%H%M%S)
+        mv "$BASALT" "$old"
+        echo "Previous Basalt kept in $old"
+    fi
+    mv "$tmp/$pkg" "$BASALT"
 fi
-(cd "$BASALT" && uv sync --quiet)
+(cd "$BASALT" && uv sync --frozen --quiet)
 
 # --- Model ---
 mkdir -p "$MODELS"

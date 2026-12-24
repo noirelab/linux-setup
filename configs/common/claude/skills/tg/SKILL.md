@@ -17,10 +17,11 @@ Pedido do usuário: $ARGUMENTS
 **1. Sair / vou sair / continuar no celular**
 Monte a chamada a partir do pedido:
 - Modelo citado (`sonnet`, `haiku`, `opus`) → `--model <nome>`. Sem modelo, não passe a flag (fica o padrão da conta).
-- `resumo` (ou "leve", "sem histórico") → escreva em `/tmp/tg-resumo-${CLAUDE_SESSION_ID}.md` um resumo de até 40 linhas com: objetivo, o que já foi feito, arquivos e caminhos envolvidos, decisões tomadas e próximos passos. Passe `--summary <esse arquivo>`. Sem `resumo`, a conversa inteira é copiada.
+- `resumo` (ou "leve", "sem histórico") → escreva em `$XDG_RUNTIME_DIR/tg-resumo-${CLAUDE_SESSION_ID}.md` um resumo de até 40 linhas com: objetivo, o que já foi feito, arquivos e caminhos envolvidos, decisões tomadas e próximos passos. Passe `--summary <esse arquivo>`. Sem `resumo`, a conversa inteira é copiada.
 
 Rode `${CLAUDE_SKILL_DIR}/handoff.sh [flags] "${CLAUDE_SESSION_ID}" "$(pwd)"`.
 - `OK`: diga ao usuário, em 2 linhas, que a conversa continua no Telegram, que ele pode fechar este terminal e que, ao voltar, `tmux attach -t claude-tg` abre a sessão com tudo o que foi falado pelo Telegram. Depois disso, não faça mais trabalho nesta sessão: a cópia no Telegram é quem continua.
+- `CONFIAR`: repasse a mensagem do script e espere. Quem confia na pasta é o usuário; nunca responda essa pergunta por ele.
 - `JA_EXISTE`: pergunte se pode encerrar a sessão antiga (`tmux kill-session -t claude-tg`; ela pode ser retomada depois com `claude --resume`). Só encerre com um sim.
 - Falta de pareamento: explique que ele precisa mandar uma mensagem ao bot, receber o código e rodar `tmux attach -t claude-tg` e depois `/telegram:access pair <código>` e `/telegram:access policy allowlist`.
 
@@ -35,4 +36,4 @@ Continue (ou faça) a tarefa em andamento normalmente. Ao terminar, e também se
 - Nunca leia, mostre ou copie `~/.claude/channels/telegram/.env` nem o token. Os scripts cuidam disso.
 - Se `send.sh` falhar, mostre a mensagem de erro dele ao usuário, sem inventar que foi enviado.
 - Dentro da sessão do canal (quando as mensagens chegam como `<channel source="telegram">`), responda pela ferramenta `reply` do plugin; o `send.sh` serve para as demais sessões.
-- Se o token precisar ser trocado: o usuário cria `/tmp/telegram-token.txt` com `nano` e roda `${CLAUDE_SKILL_DIR}/set-token.sh`. Nunca peça o token no chat.
+- Se o token precisar ser trocado: o usuário roda `install -m 600 /dev/null /dev/shm/telegram-token.txt`, cola o token com `nano /dev/shm/telegram-token.txt` e roda `${CLAUDE_SKILL_DIR}/set-token.sh`. Nunca peça o token no chat.

@@ -51,6 +51,13 @@ for f in "$@"; do
     *.jpg|*.jpeg|*.png|*.webp) field=photo; method=sendPhoto ;;
     *) field=document; method=sendDocument ;;
   esac
-  check "$(api "$method" --form-string "chat_id=$chat" -F "$field=@\"$f\"")"
+  # sendPhoto só aceita 10 MB e 10000 px somados: o que não couber vai como documento
+  [ "$(stat -c %s "$f")" -le 10000000 ] || { field=document; method=sendDocument; }
+  q=${f//\\/\\\\}; q=${q//\"/\\\"}  # o curl lê aspas e barras do nome dentro do -F
+  r=$(api "$method" --form-string "chat_id=$chat" -F "$field=@\"$q\"")
+  if [ "$method" = sendPhoto ] && [ "$(jq -r .ok <<<"$r")" != true ]; then
+    r=$(api sendDocument --form-string "chat_id=$chat" -F "document=@\"$q\"")
+  fi
+  check "$r"
 done
 echo "tg: enviado"

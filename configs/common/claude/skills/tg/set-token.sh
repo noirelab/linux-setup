@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Grava o token do bot do Telegram para o plugin do Claude Code sem que ele
 # passe pela tela, pelo histórico do shell ou pela lista de processos.
-# Uso: nano /tmp/telegram-token.txt  (cole o token)  &&  ~/.claude/skills/tg/set-token.sh
+# Uso: install -m 600 /dev/null /dev/shm/telegram-token.txt && nano /dev/shm/telegram-token.txt  (cole o token)  &&  ~/.claude/skills/tg/set-token.sh
 set -euo pipefail
-src=${1:-/tmp/telegram-token.txt}
+src=${1:-/dev/shm/telegram-token.txt}
 dir=${TELEGRAM_STATE_DIR:-$HOME/.claude/channels/telegram}  # compartilhado pelas duas contas
 
-[ -r "$src" ] || { echo "Arquivo $src não existe. Crie com: nano $src"; exit 1; }
+[ -r "$src" ] || { echo "Arquivo $src não existe. Crie com: install -m 600 /dev/null $src && nano $src"; exit 1; }
+[ "$(stat -c %a "$src")" = 600 ] || { echo "$src pode ser lido por outros usuários. Rode: chmod 600 $src"; exit 1; }
 token=$(tr -d '[:space:]' <"$src")
 [[ $token =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] || { echo "Formato inválido (esperado 123456789:AAH...). Nada foi gravado."; exit 1; }
 

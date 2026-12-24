@@ -360,7 +360,7 @@ EOF
     if [ -d ~/.claude/skills/tg ]; then
         command -v bun &> /dev/null || curl -fsSL https://bun.sh/install | bash
         env -u CLAUDE_CONFIG_DIR claude plugin disable telegram@claude-plugins-official --scope user >/dev/null 2>&1
-        [ -f ~/.claude/channels/telegram/.env ] || echo -e "${YELLOW}    ! Telegram: put the bot token in /tmp/telegram-token.txt (nano) and run ~/.claude/skills/tg/set-token.sh${NC}"
+        [ -f ~/.claude/channels/telegram/.env ] || echo -e "${YELLOW}    ! Telegram: run install -m 600 /dev/null /dev/shm/telegram-token.txt, paste the bot token there with nano and run ~/.claude/skills/tg/set-token.sh${NC}"
         echo "    - Telegram /tg skill ready (plugin enabled only in the claude-tg session)."
     fi
 

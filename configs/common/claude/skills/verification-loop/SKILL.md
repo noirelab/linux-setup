@@ -65,9 +65,9 @@ Report:
 
 ### Phase 5: Security Scan
 ```bash
-# Check for secrets
-grep -rn "sk-" --include="*.ts" --include="*.js" . 2>/dev/null | head -10
-grep -rn "api_key" --include="*.ts" --include="*.js" . 2>/dev/null | head -10
+# Check for secrets (file names only, never print the key)
+grep -rl "sk-" --include="*.ts" --include="*.js" . 2>/dev/null | head -10
+grep -rl "api_key" --include="*.ts" --include="*.js" . 2>/dev/null | head -10
 
 # Check for console.log
 grep -rn "console.log" --include="*.ts" --include="*.tsx" src/ 2>/dev/null | head -10
