@@ -1,0 +1,11 @@
+# So do desktop. O Noctalia junta todo *.toml desta pasta com o config.toml.
+
+# Monitor vertical (DP-1, 1080px de largura): sem o widget de musica, que era espremido ate virar uma letra
+[bar.default.monitor."DP-1"]
+end = ["group:status", "group:time"]
+
+[dock]
+pinned = ["nemo","firefox","kitty","code","obsidian","spotify","discord","curseforge"]
+
+[widget."noirelab/balerion:pet"]
+type = "noirelab/balerion:pet"

@@ -107,12 +107,18 @@ update_shortcut_list() {
 
 detect_os
 
+# Desktop or notebook: decides which files of configs/machines are deployed
+source "$SCRIPT_DIR/machine.sh"
+if [ "$DISTRO" == "arch" ] && ! machine_name >/dev/null; then
+    machine_choose
+fi
+
 # --- 1. SYSTEM UPDATE & TOOLS ---
 if confirm "Update System & Install Build Tools?"; then
     echo -e "${GREEN}[+] Updating System...${NC}"
     if [ "$DISTRO" == "arch" ]; then
         sudo pacman -Syu --noconfirm
-        sudo pacman -S --needed --noconfirm base-devel git wget curl
+        sudo pacman -S --needed --noconfirm base-devel git wget curl rsync
         sudo pacman -S --needed --noconfirm grim slurp wl-clipboard tesseract tesseract-data-por brightnessctl playerctl
     else
         sudo apt update && sudo apt upgrade -y
@@ -569,11 +575,16 @@ if [ "$DISTRO" == "arch" ]; then
         mkdir -p ~/.config/hypr ~/.config/noctalia ~/.config/rofi ~/.config/dunst ~/.config/walker ~/.config/xkb
         # xkb first: hypr/config/inputs.lua uses the custom "bransi" layout
         cp -r "$SCRIPT_DIR/configs/arch/xkb/"*      ~/.config/xkb/ 2>/dev/null
-        cp -r "$SCRIPT_DIR/configs/arch/hypr/"*     ~/.config/hypr/ 2>/dev/null
-        cp -r "$SCRIPT_DIR/configs/arch/noctalia/"* ~/.config/noctalia/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/rofi/"*     ~/.config/rofi/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/dunst/"*    ~/.config/dunst/ 2>/dev/null
         cp -r "$SCRIPT_DIR/configs/arch/walker/"*   ~/.config/walker/ 2>/dev/null
+        # Hyprland, UWSM and Noctalia, plus the files of this machine (keeps a backup)
+        if machine_apply; then
+            machine_theme
+            echo "    - Hyprland + Noctalia configs deployed."
+        else
+            echo -e "${RED}    ! Hyprland + Noctalia configs NOT fully deployed, see the error above.${NC}"
+        fi
         # the unit is WantedBy graphical-session.target, which Hyprland without UWSM
         # never reaches; hypr/config/autostart.lua starts it on login instead
         elephant service enable 2>/dev/null || true
@@ -582,7 +593,6 @@ if [ "$DISTRO" == "arch" ]; then
         # at login, which silently disables Noctalia's own notifications.
         systemctl --user mask dunst.service 2>/dev/null || true
 
-        echo "    - Hyprland + Noctalia configs deployed."
         echo "      Keybinds: ~/.config/hypr/config/binds.lua"
         echo "      Noctalia bar + plugins: ~/.config/noctalia/"
     fi

@@ -140,6 +140,7 @@ mint-setup/
 ├── setup.sh              # Interactive installer
 ├── fix-bluetooth-audio.sh # Reconnect a JBL Go 5 and restore its audio output
 ├── save_profile.sh       # Back up live configs into the repo
+├── machine.sh            # Which machine this is (desktop, notebook) and its own files
 ├── docs/                 # Troubleshooting / how-to notes
 └── configs/
     ├── common/           # Shared across all distros
@@ -180,6 +181,8 @@ mint-setup/
     │   ├── teclado-cor/  # system unit: fixed backlight color on the AULA F99 Pro
     │   ├── placa-luz/    # system unit: ASUS motherboard LEDs always off
     │   └── sddm/
+    ├── machines/         # What differs between desktop/ and notebook/: config/ (mirrors
+    │                     #   ~/.config), bin/ (~/.local/bin) and theme (nava-tema)
     └── mint/             # Linux Mint
         └── opacify_windows.sh
 ```
@@ -189,8 +192,8 @@ mint-setup/
 ### Hyprland (Arch/CachyOS)
 
 Defined in `configs/arch/hypr/config/binds.lua`. `noct` = `noctalia msg`.
-Workspaces are **per monitor** (`NUM_WPM = 3`), monitors are `HDMI-A-1`
-(portrait, rotated 90°) and `DP-1` (primary).
+Workspaces are **per monitor** (`NUM_WPM = 3`). The primary monitor (workspaces 1 to 3)
+is `HDMI-A-1` on the desktop, with `DP-1` in portrait, and `DP-1` on the notebook.
 
 **Apps**
 
@@ -296,8 +299,25 @@ Interactive installer. Detects your OS and offers each section:
 
 Copies your current live configs back into the repo for version control:
 
-Uses `rsync -a --delete` with a shared exclude list, so deletions on the live
-system propagate into the repo and no build output is ever vendored.
+Uses `rsync` with a shared exclude list, so no build output is ever vendored. It
+never deletes on its own: what exists only in the repo is listed at the end, and
+`./save_profile.sh --prune` asks before removing it. Review `git diff` before committing: a file
+that differs between the machines and is not in `configs/machines/` is overwritten.
+
+### Desktop and notebook
+
+`~/.config/linux-setup/machine` holds the machine name. `setup.sh` asks for it, and
+`save_profile.sh` stops when it is missing.
+
+| Command | What it does |
+|---|---|
+| `./machine.sh choose` | Asks which machine this is |
+| `./machine.sh apply` | Backs up what it replaces (`~/.local/state/linux-setup-backup`), then deploys the shared config plus the files of this machine (no packages, no sudo) |
+
+The shared Hyprland config reads what differs (primary monitor, VA-API driver, ICC)
+from `config/machine.lua`. UWSM loads `env-machine`, and Noctalia merges
+`machine.toml`. To make another file belong to one machine, move it to
+`configs/machines/<machine>/config/`, with the same path it has in `~/.config`.
 
 | Source | Destination |
 |---|---|
@@ -310,13 +330,13 @@ system propagate into the repo and no build output is ever vendored.
 | `~/.claude/{hooks,agents,commands,skills,skills-off}/` | `configs/common/claude/` |
 | `~/.claude/plugins/*.json` | `configs/common/claude/plugins/` (manifests only) |
 | `~/.gemini/config/{agents/,hooks.json}` | `configs/common/antigravity/` (skills and `AGENTS.md` are symlinks recreated by `setup.sh`) |
-| `~/.config/systemd/user/*.service` | `configs/common/systemd/` |
+| `~/.config/systemd/user/` (only the units already in the repo) | `configs/common/systemd/` |
+| The files of this machine | `configs/machines/<machine>/` |
 | `~/.local/bin/` (only the scripts already in the repo) | `configs/common/scripts/` |
 | `~/.config/fish/functions/{ccl,claude-local,basalt-up,basalt-vigia}.fish` | `configs/common/local-llm/fish/` |
 | `~/.config/{btop,alacritty,opendeck}/` | `configs/common/*/` |
 | `~/.config/Code/User/{settings,keybindings,mcp}.json` + `snippets/` | `configs/common/vscode/User/` |
 | `~/.gitconfig`, `~/.config/mimeapps.list` | `configs/common/` |
-| `~/.codex/config.toml` | `configs/common/codex/` |
 | `~/Pictures/wallpaper.jpg` | `configs/common/wallpapers/` |
 | `~/.config/hypr/` | `configs/arch/hypr/` (Arch only) |
 | `~/.config/noctalia/` | `configs/arch/noctalia/` (Arch only) |

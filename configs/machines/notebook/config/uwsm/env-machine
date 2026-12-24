@@ -1,0 +1,6 @@
+# Com HDMI conectado no login, Hyprland desenha na NVIDIA (HDMI 144Hz); sem isso o blit Intel->NVIDIA limita a 60fps.
+# Carregador sozinho não conta: sem HDMI a NVIDIA primária não copia para a tela Intel (EGL_BAD_MATCH) e os apps ficam invisíveis.
+# Sem HDMI fica na Intel e a NVIDIA pode descansar.
+if grep -qx connected /sys/class/drm/card*-HDMI-A-1/status 2>/dev/null; then
+    export AQ_DRM_DEVICES=/home/noirelab/.config/hypr/card-nvidia:/home/noirelab/.config/hypr/card-intel
+fi

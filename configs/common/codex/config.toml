@@ -6,9 +6,6 @@ screen_reader_detection_done = true
 [tui.model_availability_nux]
 "gpt-6.1-sol" = 4
 
-[projects."/home/noirelab/ABIGS_IA"]
-trust_level = "trusted"
-
 [features]
 hooks = true
 
@@ -57,24 +54,3 @@ url = "https://mcp.exa.ai/mcp"
 [mcp_servers.context7]
 url = "https://mcp.context7.com/mcp"
 # END OPENRIG MANAGED CODEX CONFIG FRAGMENT: shared:codex-default-config
-
-[projects."/home/noirelab/.openrig/workspace"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/vaulta"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/a-very-thirsty-sponge"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/claude-preview"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/poc-visual-merchandising-sicite"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/pokescan"]
-trust_level = "trusted"
-
-[projects."/home/noirelab/tcc-freezing_of_gait"]
-trust_level = "trusted"

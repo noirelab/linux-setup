@@ -15,7 +15,14 @@ local nwg_monitors = os.getenv("HOME") .. "/.config/hypr/monitors.lua"
 local f = io.open(nwg_monitors, "r")
 if f then
     f:close()
+    -- O ICC entra aqui porque o nwg-displays reescreve o monitors.lua
+    local monitor = hl.monitor
+    hl.monitor = function(spec)
+        spec.icc = spec.icc or MACHINE.icc[spec.output]
+        monitor(spec)
+    end
     dofile(nwg_monitors)
+    hl.monitor = monitor
 else
     hl.monitor({
         output    = MONITOR1,

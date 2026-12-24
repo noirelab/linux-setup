@@ -23,6 +23,9 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/hypr-haptic")
     hl.exec_cmd("xhost +SI:localuser:root")
     hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/dock-special.sh")
+    if MACHINE.xrandr_primary then
+        hl.exec_cmd("xrandr --output " .. PRIMARY_MONITOR .. " --primary")
+    end
     -- AT-SPI ligado: apps GTK/Qt/Firefox expõem botões e campos para o `cu` (computer use)
     hl.exec_cmd("busctl --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true")
 end)

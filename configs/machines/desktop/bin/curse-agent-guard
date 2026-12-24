@@ -1,0 +1,15 @@
+#!/bin/sh
+# Kills CurseForge's Curse.Agent.Host when it leaks past LIMIT_KB,
+# unless Minecraft (java) is running, since the agent may own the game.
+LIMIT_KB=${LIMIT_KB:-8388608} # 8 GiB
+
+pgrep -x java >/dev/null && exit 0
+
+for pid in $(pgrep -f 'plugins/curse/linux/Curse.Agent.Host'); do
+    rss=$(ps -o rss= -p "$pid") || continue
+    [ "$rss" -gt "$LIMIT_KB" ] || continue
+    kill "$pid" || continue
+    msg="Curse.Agent.Host (PID $pid) killed at $((rss / 1048576)) GiB"
+    echo "$msg"
+    notify-send -u critical "CurseForge" "$msg" 2>/dev/null
+done
