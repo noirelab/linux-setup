@@ -1,0 +1,156 @@
+#!/usr/bin/env -S uv run --no-project --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["esptool==5.7.0", "mpremote==1.29.0"]
+# ///
+"""Prepara o ESP32: grava o MicroPython, o programa e o Wi-Fi, e testa. Rodar com ele no USB.
+
+  ~/longe/esp32/gravar
+"""
+import getpass
+import hashlib
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import esptool
+import serial
+from serial.tools import list_ports
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI.parent))
+import servidor  # noqa: E402
+
+VERSAO = "20260824-v1.29.0"
+# chip: (placa, endereço de gravação, sha256)
+CHIPS = {
+    "ESP32": ("ESP32_GENERIC", "0x1000", "e67ad6015a0a504c1fec9aa9bbf589d0432ed28e62546f4f8dd8a147f8bd95f6"),
+    "ESP32-S2": ("ESP32_GENERIC_S2", "0x1000", "c7e30ea6978437432cbb6233886a8037db766e84d6ae844acb6ed20d00cf5873"),
+    "ESP32-S3": ("ESP32_GENERIC_S3", "0x0", "1dd9dcd27ba2d6a1cb7f7b49a063f46d3d807d68b0151161233920228285e300"),
+    "ESP32-C3": ("ESP32_GENERIC_C3", "0x0", "bf72ed9eb88ad3a8f49d02c3d371f9ea34c90a8a303aeb9e324d8efd4a2a655a"),
+    "ESP32-C6": ("ESP32_GENERIC_C6", "0x0", "3688ba4e2c3949e639f5772e99fdb0efa1258b162a496133f78c108434195c89"),
+}
+
+
+def achar_porta(espera=0):
+    fim = time.monotonic() + espera
+    while True:
+        portas = [p.device for p in list_ports.comports() if p.vid]
+        if len(portas) == 1:
+            return portas[0]
+        if len(portas) > 1:
+            raise SystemExit(f"Há mais de um aparelho serial: {', '.join(portas)}. Deixe só o ESP32 no USB.")
+        if time.monotonic() > fim:
+            raise SystemExit("Não achei o ESP32. Confira se o cabo passa dados: muitos só carregam.")
+        time.sleep(0.5)
+
+
+def descobrir_chip(porta):
+    try:
+        esp = esptool.detect_chip(porta)
+    except (esptool.FatalError, OSError) as e:
+        raise SystemExit(f"O ESP32 não respondeu ({e}).\nSegure BOOT, aperte e solte RESET (EN), solte BOOT e rode de novo.")
+    try:
+        nome = esp.CHIP_NAME
+        esp.hard_reset()
+    finally:
+        esp._port.close()
+    if nome not in CHIPS:
+        raise SystemExit(f"O {nome} não está na lista deste script.")
+    return nome
+
+
+def baixar(placa, sha):
+    arquivo = Path.home() / ".cache/longe" / f"{placa}-{VERSAO}.bin"
+    if not arquivo.exists():
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(f"https://micropython.org/resources/firmware/{arquivo.name}", timeout=30) as r:
+            arquivo.write_bytes(r.read(8 << 20))
+    if hashlib.sha256(arquivo.read_bytes()).hexdigest() != sha:
+        arquivo.unlink()
+        raise SystemExit("O firmware baixado não confere com o esperado. Nada foi gravado.")
+    return arquivo
+
+
+def segredos():
+    """Cria o tópico e a chave na primeira vez e guarda na config do painel."""
+    if "ESP_CHAVE" not in servidor.CONFIG:
+        novos = {"ESP_TOPICO": "longe_" + secrets.token_hex(16), "ESP_CHAVE": secrets.token_hex(32)}
+        config = Path.home() / ".config/longe/config"
+        os.chmod(config, 0o600)
+        with config.open("a", encoding="utf-8") as f:
+            f.write("\n# ESP32 de casa. Criado pelo esp32/gravar.\n" + "".join(f"{n}={v}\n" for n, v in novos.items()))
+        servidor.CONFIG.update(novos)
+        subprocess.run(["systemctl", "--user", "try-restart", "longe-web"], check=False)
+    return {"topico": servidor.CONFIG["ESP_TOPICO"], "chave": servidor.CONFIG["ESP_CHAVE"], "mac": servidor.MAC}
+
+
+def ferramenta(modulo, *args):
+    if subprocess.run([sys.executable, "-m", modulo, *args]).returncode:
+        raise SystemExit(f"Falhou em: {modulo} {args[-1] if modulo == 'mpremote' else 'gravação'}")
+
+
+def copiar(porta, config):
+    # /run é memória: a senha do Wi-Fi não toca o disco daqui.
+    with tempfile.TemporaryDirectory(dir=os.environ["XDG_RUNTIME_DIR"]) as pasta:
+        arquivo = Path(pasta) / "config.json"
+        arquivo.write_text(json.dumps(config))
+        ferramenta("mpremote", "connect", porta, "fs", "cp", str(arquivo), ":config.json")
+    ferramenta("mpremote", "connect", porta, "fs", "cp", str(AQUI / "main.py"), ":main.py")
+
+
+def testar(porta):
+    """Reinicia o ESP e manda um pedido de teste pela internet, igual ao de verdade, sem ligar o maegor."""
+    subprocess.run([sys.executable, "-m", "mpremote", "connect", porta, "reset"], check=False)
+    time.sleep(2)
+    fim = time.monotonic() + 90
+    enviado = False
+    wifi = False
+    with serial.Serial(achar_porta(15), 115200, timeout=1) as s:
+        while time.monotonic() < fim:
+            linha = s.readline().decode(errors="replace").strip()
+            if linha.startswith("longe:"):
+                print("  ", linha)
+            wifi |= "wi-fi ok" in linha
+            if "teste ok" in linha:
+                return
+            # Em placa com USB nativo, o "pronto" pode passar antes de a porta reabrir: manda assim mesmo.
+            if not enviado and ("longe: pronto" in linha or fim - time.monotonic() < 45):
+                enviado = True
+                threading.Thread(target=servidor.avisar_esp, args=("teste",), daemon=True).start()
+    raise SystemExit("O teste não chegou no ESP. " + ("O Wi-Fi conectou; confira a internet." if wifi else
+                     "Confira o nome e a senha do Wi-Fi e se a rede é de 2,4 GHz. Depois rode de novo."))
+
+
+def main():
+    porta = achar_porta()
+    if not os.access(porta, os.R_OK | os.W_OK):
+        raise SystemExit(f"Sem permissão em {porta}. Rode: sudo usermod -aG uucp $USER\nDepois saia da sessão e entre de novo.")
+    chip = descobrir_chip(porta)
+    placa, endereco, sha = CHIPS[chip]
+    print(f"Achei um {chip} em {porta}. Tudo que está nele será apagado.")
+    wifi = input("Nome do Wi-Fi da casa do maegor (2,4 GHz): ").strip()
+    senha = getpass.getpass("Senha do Wi-Fi (não aparece): ")
+    if not wifi:
+        raise SystemExit("Faltou o nome do Wi-Fi.")
+    firmware = baixar(placa, sha)
+    porta = achar_porta(10)
+    ferramenta("esptool", "--chip", chip.lower().replace("-", ""), "--port", porta, "--baud", "460800",
+               "write-flash", "--erase-all", endereco, str(firmware))
+    time.sleep(3)
+    porta = achar_porta(15)
+    copiar(porta, {"wifi": wifi, "senha": senha, **segredos()})
+    print("Testando pela internet (até 90 s)...")
+    testar(porta)
+    print("\nPronto. Tire do USB e ligue numa tomada da casa do maegor. Ele conecta sozinho.")
+
+
+if __name__ == "__main__":
+    main()

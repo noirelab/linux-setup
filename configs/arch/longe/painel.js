@@ -5,7 +5,7 @@ const NOMES = { linux: "Linux", windows: "Windows", desligado: "Sem resposta" };
 const CONFIRMAR = {
   windows: ["Reiniciar no Windows?", "O que estiver aberto no maegor será fechado. Para voltar ao Linux, use Reiniciar no Linux.", "Reiniciar no Windows"],
   reiniciar: ["Reiniciar no Linux?", "O que estiver aberto no maegor será fechado. Ele volta com a tela bloqueada, e você digita a senha pelo stream.", "Reiniciar no Linux"],
-  desligar: ["Desligar o maegor?", "O que estiver aberto será fechado. Ligar de novo daqui depende do Wake on LAN e de estar na mesma rede.", "Desligar"],
+  desligar: ["Desligar o maegor?", "O que estiver aberto será fechado. Ligar de novo daqui depende do Wake on LAN e de estar na mesma rede, ou do ESP32 ligado na tomada de lá.", "Desligar"],
 };
 const ESPERA = { ligar: "Ligando…", desligar: "Desligando…", reiniciar: "Reiniciando no Linux…", windows: "Reiniciando no Windows…" };
 
@@ -48,7 +48,7 @@ function resumo() {
   const s = estado;
   if (pendente?.alvo === "windows") return ["Ligando no Windows…", "Ele passa pelo Linux antes e reinicia sozinho. Deixe esta página aberta."];
   if (pendente) return [ESPERA[pendente.acao], "Isso pode levar alguns minutos. Esta página atualiza sozinha."];
-  if (s.sistema === "desligado") return ["Desligado ou fora da rede", s.mesma_rede
+  if (s.sistema === "desligado") return ["Desligado ou fora da rede", s.pode_ligar
     ? "Não respondeu pelo Tailscale. Escolha em qual sistema ligar."
     : "Não respondeu pelo Tailscale. Ligar daqui só funciona na mesma rede do maegor."];
   const onde = `Ligado no ${NOMES[s.sistema]}`;
@@ -69,7 +69,7 @@ function pintar() {
   const p = $("principal");
   p.textContent = off ? "Ligar no Linux" : `Conectar no ${NOMES[s.sistema]}`;
   p.dataset.acao = off ? "ligar" : "conectar";
-  p.disabled = enviando || !!pendente || (off ? !s.mesma_rede : !s.sunshine || s.transmitindo);
+  p.disabled = enviando || !!pendente || (off ? !s.pode_ligar : !s.sunshine || s.transmitindo);
   $("ligar-windows").hidden = !off;
   $("ligar-windows").disabled = p.disabled;
   $("acender").hidden = s.sistema !== "linux";

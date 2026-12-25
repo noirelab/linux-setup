@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 os.environ["LONGE_CONFIG"] = str(Path(__file__).with_name("config.exemplo"))
 import servidor as s  # noqa: E402  (lê a config ao importar)
+from esp32 import main as esp  # noqa: E402
 
 BOA = f"http://localhost:{s.PORTA}"
 
@@ -72,6 +73,42 @@ class Testes(unittest.TestCase):
             self.assertIn("@" + s.MAQUINAS[so][0], r.call_args[0][0][-2])
         with patch.object(s, "sondar", return_value=("desligado", False, None)), self.assertRaises(s.Falha):
             s.pedir_energia("desligar")
+
+    def test_ligar_com_e_sem_esp(self):
+        esp = {"ESP_TOPICO": "t" * 24, "ESP_CHAVE": "ab" * 32}
+        for tem, local, falha_esp, avisa, pacotes, erro in (
+                (False, True, False, 0, 3, False), (False, False, False, 0, 0, True),
+                (True, True, False, 1, 3, False), (True, False, False, 1, 0, False),
+                (True, True, True, 1, 3, False), (True, False, True, 1, 0, True)):
+            with self.subTest(tem=tem, local=local, falha=falha_esp), \
+                 patch.dict(s.CONFIG, esp if tem else {}), \
+                 patch.object(s, "na_mesma_rede", return_value=local), \
+                 patch.object(s, "avisar_esp", side_effect=OSError if falha_esp else None) as a, \
+                 patch.object(s.socket, "socket") as so:
+                if erro:
+                    self.assertRaises(s.Falha, s.ligar)
+                else:
+                    s.ligar()
+                self.assertEqual(a.call_count, avisa)
+                self.assertEqual(so.return_value.__enter__.return_value.sendto.call_count, pacotes)
+
+    def test_esp_so_aceita_pedido_assinado_e_novo(self):
+        with patch.dict(s.CONFIG, {"ESP_TOPICO": "t" * 24, "ESP_CHAVE": "ab" * 32}), \
+             patch.object(s.time, "time", return_value=1000), patch.object(s.urllib.request, "urlopen") as u:
+            u.return_value.__enter__.return_value.read.return_value = b""
+            s.avisar_esp("ligar")
+        pedido, chave = u.call_args[0][1], bytes.fromhex("ab" * 32)
+        self.assertEqual(esp.conferir(pedido + b"\n", chave, 1030, 0), ("ligar", 1000))
+        for linha, k, agora, ultimo in ((pedido, chave, 1061, 0), (pedido, chave, 939, 0), (pedido, chave, 1001, 1000),
+                                        (pedido, bytes(32), 1001, 0), (pedido.replace(b"1000", b"1001"), chave, 1001, 0),
+                                        (pedido[:-1], chave, 1001, 0), (b"ligar.1000.", chave, 1001, 0),
+                                        (b"\n", chave, 1001, 0), (b"desligar.1000.x", chave, 1001, 0)):
+            self.assertIsNone(esp.conferir(linha, k, agora, ultimo))
+
+    def test_esp_acorda_o_mac_certo(self):
+        with patch.object(esp.socket, "socket") as so, patch.object(esp.time, "sleep"):
+            esp.acordar("aa:bb:cc:dd:ee:ff", "192.168.5.7", "255.255.252.0")
+        self.assertEqual(so.return_value.sendto.call_args[0], (s.pacote_magico("aa:bb:cc:dd:ee:ff"), ("192.168.7.255", 9)))
 
     def test_acender_telas(self):
         def com(so, ssh, codigo, erro=""):

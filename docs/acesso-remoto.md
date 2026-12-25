@@ -141,7 +141,27 @@ da chave, como `telas-apagar` e `telas-acender`.
 O Windows não precisa de login automático: lá o Sunshine é um serviço e mostra
 a tela de login pelo stream.
 
-## 4. Conferir
+## 4. ESP32, para ligar de fora de casa
+
+Fica numa tomada da casa do desktop, sempre ligado. Só sabe mandar o Wake on
+LAN. Serve ESP32, S2, S3, C3 ou C6, com cabo USB que passe dados.
+
+1. Uma vez só, liberar a porta USB e reiniciar a sessão:
+   `sudo usermod -aG uucp $USER`.
+2. Com o ESP32 no USB do notebook: `~/longe/esp32/gravar`. O usuário digita o
+   nome e a senha do Wi-Fi da casa (só 2,4 GHz). O script apaga a placa, grava
+   o MicroPython e o programa, e testa pela internet sem ligar o desktop.
+3. Tirar do USB e ligar num carregador de celular, na casa do desktop.
+
+O painel publica um pedido assinado (HMAC, vale 60 s) num tópico aleatório do
+ntfy.sh, e o ESP32 fica conectado a ele. Não abre porta no roteador, e o ntfy não
+recebe IP nem MAC. O tópico e a chave ficam em `~/.config/longe/config`. Trocou
+o Wi-Fi: rodar o `gravar` de novo.
+
+A senha do Wi-Fi e a chave ficam sem cifra na memória do ESP32. Se ele for
+levado, trocar a senha do Wi-Fi, apagar as linhas `ESP_` da config e gravar outro.
+
+## 5. Conferir
 
 Pelo painel, com o desktop livre e alguém por perto:
 
@@ -185,6 +205,9 @@ rodam com `python3 -m unittest` em `~/longe` e não falam com o desktop.
 
 ## Se o notebook for perdido ou roubado
 
+Quem tiver a config também consegue ligar o desktop pelo ESP32: apagar as linhas
+`ESP_` e gravar o ESP32 de novo a partir do notebook novo.
+
 A chave do painel só desliga, reinicia e troca de sistema, mas o Moonlight já
 está pareado e mostra a tela do desktop. Nesta ordem:
 
@@ -203,7 +226,7 @@ novo: o instalador pode recriar a regra de firewall aberta.
 - No boot, os monitores acendem antes de o Linux subir. Para ligar o PC no
   escuro, desligar os dois no botão antes: o Linux sobe, bloqueia e transmite
   assim mesmo. Para voltar a usá-los, ligar no botão e clicar em "Acender telas".
-- Wake on LAN só funciona na mesma rede. Ligar de fora de casa exige um
-  aparelho sempre ligado lá (a ideia é um ESP).
+- Wake on LAN só funciona na mesma rede. Ligar de fora de casa depende do
+  ESP32, da internet de lá e do ntfy.sh.
 - Ligar pela rede sempre cai no Linux. "Ligar no Windows" faz dois boots, então
   demora mais.

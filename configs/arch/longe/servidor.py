@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Painel local para ligar, conectar e trocar o sistema do maegor-dev."""
+import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -26,6 +28,10 @@ def ler_config(arquivo):
             raise ValueError("MAC precisa ter 6 pares")
         for nome in ("LINUX_IP", "LINUX_USUARIO", "WINDOWS_IP", "WINDOWS_USUARIO", "BROADCAST", "SSH_CHAVE"):
             config[nome]
+        # O ESP é opcional: sem estas duas linhas, só dá para ligar na mesma rede.
+        if "ESP_CHAVE" in config and (len(bytes.fromhex(config["ESP_CHAVE"])) != 32
+                                      or not re.fullmatch(r"\w{20,64}", config["ESP_TOPICO"])):
+            raise ValueError("ESP_CHAVE ou ESP_TOPICO fora do formato")
     except (OSError, KeyError, ValueError) as e:
         raise SystemExit(f"Config inválida em {arquivo}: {e!r}") from None
     return config
@@ -130,7 +136,8 @@ def transmitindo():
 
 def estado():
     so, ssh, sun = sondar()
-    return {"sistema": so, "sunshine": sun, "mesma_rede": na_mesma_rede(),
+    local = na_mesma_rede()
+    return {"sistema": so, "sunshine": sun, "mesma_rede": local, "pode_ligar": local or "ESP_CHAVE" in CONFIG,
             "energia_pronta": ssh and (so == "windows" or energia_pronta()),
             "transmitindo": transmitindo()}
 
@@ -139,9 +146,29 @@ def pacote_magico(mac):
     return b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
 
 
+def avisar_esp(acao):
+    """Manda ao ESP32 de casa um pedido assinado. O ntfy.sh não vê IP nem MAC do maegor."""
+    texto = f"{acao}.{int(time.time())}"
+    assinatura = hmac.new(bytes.fromhex(CONFIG["ESP_CHAVE"]), texto.encode(), hashlib.sha256).hexdigest()
+    with urllib.request.urlopen(f"https://ntfy.sh/{CONFIG['ESP_TOPICO']}",
+                                f"{texto}.{assinatura}".encode(), timeout=8) as r:
+        r.read(4096)
+
+
 def ligar():
-    if not na_mesma_rede():
+    local = na_mesma_rede()
+    if not local and "ESP_CHAVE" not in CONFIG:
         raise Falha("Este notebook está fora da rede do maegor. Ligar de fora depende do ESP.")
+    if "ESP_CHAVE" in CONFIG:
+        # Vai pelos dois caminhos: outra rede pode ter a mesma faixa de IP da de casa.
+        try:
+            avisar_esp("ligar")
+        except (OSError, http.client.HTTPException) as e:
+            print("esp:", type(e).__name__, flush=True)
+            if not local:
+                raise Falha("Não consegui mandar o pedido ao ESP. Confira a internet deste notebook.") from None
+    if not local:
+        return
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         for _ in range(3):
