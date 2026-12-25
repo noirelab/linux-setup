@@ -6,6 +6,15 @@ shift
 . "$HOME/.config/longe/config" || exit 1
 ip=$LINUX_IP
 curl -s -o /dev/null -m 2 "http://$WINDOWS_IP:47989/serverinfo" && ip=$WINDOWS_IP
+if [ "$ip" = "$LINUX_IP" ]; then
+  # Os monitores de lá apagam antes do stream e continuam apagados ao desconectar.
+  if ! erro=$(ssh -i "$HOME/$SSH_CHAVE" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
+      -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "$LINUX_USUARIO@$ip" telas-apagar 2>&1 </dev/null); then
+    echo "longe: não consegui apagar as telas do maegor, então não abri o stream. $erro" >&2
+    notify-send -u critical "longe: as telas do maegor não apagaram" "O stream não foi aberto. $erro"
+    exit 1
+  fi
+fi
 # Tela cheia, com Super e Alt+Tab indo para o maegor.
 exec moonlight stream --1080 --fps 60 --display-mode fullscreen \
   --capture-system-keys always "$@" "$ip" Desktop

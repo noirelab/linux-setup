@@ -15,6 +15,10 @@ dele em tela cheia. O desktop tem os dois sistemas em discos separados.
   Windows em seguida, só se o Linux tiver menos de 5 min ligado. A página precisa
   ficar aberta.
 
+- **Telas apagadas:** no Linux, conectar apaga os monitores do desktop antes de
+  abrir o stream, e eles continuam apagados ao desconectar. "Acender telas", no
+  painel, traz os dois de volta e fecha o stream aberto.
+
 ## Regras para o agente
 
 - **Este repositório é público.** IPs, MAC, usuários e o arquivo preenchido
@@ -59,10 +63,17 @@ O `setup.sh` instala o painel e os pacotes do notebook. O resto é este guia.
 ## 2. Desktop, no Linux
 
 1. Instalar e ativar `tailscale`, `openssh`, `sunshine`, `ethtool` e
-   `efibootmgr`. Colocar o `.pub` da chave em
-   `~/.ssh/authorized_keys`, com `from="IP_DO_NOTEBOOK" ` antes dela: a chave não
-   tem passphrase, então só deve valer vinda do notebook. No `sshd_config`, pôr
-   `PasswordAuthentication no` e `KbdInteractiveAuthentication no`.
+   `efibootmgr`, `jq` e `curl`. Copiar `maegor/longe-porta` e
+   `maegor/longe-tela` para `~/.local/bin/` (executáveis) e pôr duas linhas em `~/.ssh/authorized_keys`: a chave de manutenção, que tem
+   senha e abre o terminal, e a do painel, que não tem senha e fica presa ao
+   filtro:
+   ```
+   ssh-ed25519 AAAA... manutencao
+   restrict,from="IP_DO_NOTEBOOK",command="$HOME/.local/bin/longe-porta" ssh-ed25519 AAAA... longe
+   ```
+   Uma linha antiga da chave do painel sem limite, mais acima, valeria no lugar
+   desta. Conferir: `teste` responde `longe ok` e `whoami` é recusado. No
+   `sshd_config`, `PasswordAuthentication no` e `KbdInteractiveAuthentication no`.
 2. Ativar Wake on LAN na BIOS.
 3. Copiar `configs/arch/longe/maegor/` para lá e rodar `sudo sh instalar.sh`.
    Instala o `/usr/local/bin/longe-energia`, um sudoers que libera só as três
@@ -90,21 +101,39 @@ Se o `hyprlock` falhar, a sessão é encerrada em vez de ficar aberta. Quem
 digita a senha no SDDM não é bloqueado de novo. O bloqueio do Noctalia não
 serve aqui: ele demora a subir e deixaria a tela aberta por alguns segundos.
 
+### Telas apagadas durante o stream
+
+`longe-tela apagar` cria uma tela virtual (`LONGE`) no Hyprland, reinicia o
+Sunshine apontado para ela e desativa os monitores, que entram em espera por
+falta de sinal. `longe-tela acender` desfaz. O painel chama os dois pelo filtro
+da chave, como `telas-apagar` e `telas-acender`.
+
+- O `sunshine.conf` não muda: o desvio é um drop-in em `/run`, que some no
+  reboot. Com as telas apagadas, outro aparelho pareado (a TV) recebe a tela
+  virtual.
+- Com outro stream aberto, `apagar` recusa em vez de derrubá-lo.
+- Se algo falha, o script reacende tudo, e o `longe` avisa e não abre o stream.
+- Os nomes dos monitores ficam no topo do script (`FISICOS` e `PRINCIPAL`).
+- Recarregar a config do Hyprland reacende os monitores. Conectar de novo apaga.
+
 ## 3. Desktop, no Windows
 
 1. O usuário instala o Tailscale e entra na mesma conta. O Windows aparece como
    outra máquina, com outro IP.
-2. Mandar o script pelo Taildrop (cai em Downloads):
+2. Mandar os dois scripts pelo Taildrop (cai em Downloads):
    ```fish
-   tailscale file cp ~/longe/windows/preparar-windows.ps1 NOME_DO_WINDOWS:
+   tailscale file cp ~/longe/windows/preparar-windows.ps1 ~/longe/windows/longe-porta.ps1 NOME_DO_WINDOWS:
    ```
 3. O usuário roda no PowerShell **como administrador**. Mandar a linha já
    preenchida num `.txt` pelo Taildrop evita digitação:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\preparar-windows.ps1" -Notebook IP_DO_NOTEBOOK -Mac AA-BB-CC-DD-EE-FF -Chave "ssh-ed25519 AAAA... longe"
+   powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\preparar-windows.ps1" -Notebook IP_DO_NOTEBOOK -Mac AA-BB-CC-DD-EE-FF -Chave "ssh-ed25519 AAAA... longe" -Manutencao "ssh-ed25519 AAAA... manutencao"
    ```
    Ele cuida do Tailscale antes do login, Sunshine, Inicialização Rápida,
-   suspensão, Wake on LAN e SSH (só com chave e só vindo do notebook).
+   suspensão, Wake on LAN e SSH (só com chave e só vindo do notebook). A chave
+   do painel fica presa ao `longe-porta.ps1`: só desliga, reinicia e troca de
+   sistema. O terminal abre só com a de manutenção, que precisa ter senha.
+   Conferir: `ssh ... teste` responde `longe ok` e `ssh ... whoami` é recusado.
 4. O usuário cria o login do Sunshine lá logo em seguida, porque até então
    qualquer um que alcance a página pode criar; parear como no Linux.
 5. Preencher `WINDOWS_IP` e `WINDOWS_USUARIO` na config e reiniciar o painel.
@@ -134,6 +163,8 @@ rodam com `python3 -m unittest` em `~/longe` e não falam com o desktop.
   direto na variável, em `/sys/firmware/efi/efivars`.
 - **OpenSSH do Windows:** `Add-WindowsCapability` ficou parado no Windows
   Update. O script instala pelo `winget` (`Microsoft.OpenSSH.Preview`).
+- **Apagar os LG por DDC** (`ddcutil setvcp D6 4`) funciona, mas só o botão
+  físico liga de novo, e o DP-1 some do sistema. Por isso a tela virtual.
 - **`graphical-session.target`** não é alcançado sem UWSM, e o Sunshine depende
   dele. Por isso o `autostart.lua` inicia o serviço explicitamente.
 - **Moonlight "Failed to connect"** depois de perder o pareamento: apagar a
@@ -154,11 +185,11 @@ rodam com `python3 -m unittest` em `~/longe` e não falam com o desktop.
 
 ## Se o notebook for perdido ou roubado
 
-A chave SSH não tem passphrase e dá acesso ao desktop, como administrador no
-Windows. Nesta ordem:
+A chave do painel só desliga, reinicia e troca de sistema, mas o Moonlight já
+está pareado e mostra a tela do desktop. Nesta ordem:
 
 1. Remover o notebook em https://login.tailscale.com/admin/machines.
-2. Apagar a chave no desktop: `~/.ssh/authorized_keys` no Linux e
+2. Apagar as chaves do notebook no desktop: `~/.ssh/authorized_keys` no Linux e
    `C:\ProgramData\ssh\administrators_authorized_keys` no Windows.
 3. Desparear o notebook no Sunshine, nos dois sistemas.
 
@@ -167,6 +198,11 @@ novo: o instalador pode recriar a regra de firewall aberta.
 
 ## Limites
 
+- No Windows os monitores não são apagados: o `longe` conecta como antes. Com
+  os dois desligados no botão antes do boot, o stream abre normalmente.
+- No boot, os monitores acendem antes de o Linux subir. Para ligar o PC no
+  escuro, desligar os dois no botão antes: o Linux sobe, bloqueia e transmite
+  assim mesmo. Para voltar a usá-los, ligar no botão e clicar em "Acender telas".
 - Wake on LAN só funciona na mesma rede. Ligar de fora de casa exige um
   aparelho sempre ligado lá (a ideia é um ESP).
 - Ligar pela rede sempre cai no Linux. "Ligar no Windows" faz dois boots, então

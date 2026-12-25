@@ -64,14 +64,31 @@ class Testes(unittest.TestCase):
                 self.assertEqual(s.sondar(), esperado)
 
     def test_energia_usa_o_sistema_ligado(self):
-        for so, trecho in (("linux", "longe-energia windows"), ("windows", "bootsequence {bootmgr}")):
+        for so in ("linux", "windows"):
             with patch.object(s, "sondar", return_value=(so, True, None)), \
                  patch.object(s, "rodar", return_value=CompletedProcess([], 0, "", "")) as r:
                 s.pedir_energia("windows")
-            self.assertIn(trecho, r.call_args[0][0][-1])
+            self.assertEqual(r.call_args[0][0][-1], "windows")
             self.assertIn("@" + s.MAQUINAS[so][0], r.call_args[0][0][-2])
         with patch.object(s, "sondar", return_value=("desligado", False, None)), self.assertRaises(s.Falha):
             s.pedir_energia("desligar")
+
+    def test_acender_telas(self):
+        def com(so, ssh, codigo, erro=""):
+            return (patch.object(s, "sondar", return_value=(so, ssh, None)),
+                    patch.object(s, "rodar", return_value=CompletedProcess([], codigo, "", erro)))
+        a, b = com("linux", True, 0)
+        with a, b as r:
+            s.acender_telas()
+        self.assertEqual(r.call_args[0][0][-1], "telas-acender")
+        self.assertIn("@" + s.MAQUINAS["linux"][0], r.call_args[0][0][-2])
+        for so, ssh, chamou in (("windows", True, False), ("linux", False, False),
+                                ("desligado", False, False), ("linux", True, True)):
+            a, b = com(so, ssh, 1, "DP-1 não voltou")
+            with a, b as r, self.assertRaises(s.Falha) as erro:
+                s.acender_telas()
+            self.assertEqual(r.called, chamou)
+        self.assertIn("DP-1 não voltou", str(erro.exception))
 
     def test_windows_apos_ligar(self):
         def com(so, codigo):
@@ -79,14 +96,14 @@ class Testes(unittest.TestCase):
                     patch.object(s, "rodar", return_value=CompletedProcess([], codigo, "", "")))
         a, b = com("linux", 0)
         with a, b as r:
-            s.pedir_energia("windows", recem_ligado=True)
-        self.assertTrue(r.call_args[0][0][-1].startswith(s.RECEM_LIGADO + " || exit"))
+            s.pedir_energia("windows-apos-ligar")
+        self.assertEqual(r.call_args[0][0][-1], "windows-apos-ligar")
         # 412 é definitivo; com 409 o painel tenta de novo.
         for so, codigo, chamou, http in (("linux", s.JA_LIGADO, True, 412), ("linux", 1, True, 409),
                                          ("windows", 0, False, 409)):
             a, b = com(so, codigo)
             with a, b as r, self.assertRaises(s.Falha) as erro:
-                s.pedir_energia("windows", recem_ligado=True)
+                s.pedir_energia("windows-apos-ligar")
             self.assertEqual((r.called, erro.exception.codigo), (chamou, http))
 
     def test_sunshine_respondendo_lixo(self):

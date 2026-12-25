@@ -1,0 +1,18 @@
+#!/bin/sh
+# Única coisa que a chave do painel pode rodar no Linux (command= no authorized_keys).
+# Compara o pedido inteiro, nunca o executa.
+E=/usr/local/bin/longe-energia
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  teste) echo "longe ok" ;;
+  pronto) exec sudo -n -l "$E" windows ;;
+  desligar | reiniciar | windows) exec sudo -n "$E" "$SSH_ORIGINAL_COMMAND" ;;
+  # Num serviço à parte: termina mesmo se o SSH cair no meio. O nome fixo impede dois ao mesmo tempo.
+  telas-apagar | telas-acender)
+    exec systemd-run --user --wait --pipe --collect -q --unit=longe-tela \
+      "$HOME/.local/bin/longe-tela" "${SSH_ORIGINAL_COMMAND#telas-}" ;;
+  # O Wake on LAN sempre cai no Linux. Só troca logo após o boot, para não derrubar quem já usa o PC.
+  windows-apos-ligar)
+    awk '{exit ($1 > 300)}' /proc/uptime || exit 75
+    exec sudo -n "$E" windows ;;
+  *) echo "longe: pedido recusado" >&2; exit 126 ;;
+esac

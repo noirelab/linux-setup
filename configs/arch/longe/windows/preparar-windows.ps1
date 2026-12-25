@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)] [string]$Notebook,  # IP do notebook no Tailscale: o único que pode entrar por SSH
     [Parameter(Mandatory)] [string]$Mac,       # placa de rede deste PC, no formato AA-BB-CC-DD-EE-FF
-    [Parameter(Mandatory)] [string]$Chave      # conteúdo do .pub da chave dedicada (é a pública)
+    [Parameter(Mandatory)] [string]$Chave,     # .pub da chave do painel, sem senha: só desliga, reinicia e troca de sistema
+    [Parameter(Mandatory)] [string]$Manutencao # .pub de uma chave COM senha: abre o terminal
 )
 $ErrorActionPreference = 'Stop'
 
@@ -92,8 +93,13 @@ Passo 'Servidor SSH, só com chave e só para o notebook' {
     if (-not (Test-Path $conf)) { throw 'o sshd_config não foi criado' }
 
     $chaves = "$dir\administrators_authorized_keys"
-    $atuais = @(Get-Content $chaves -ErrorAction SilentlyContinue)
-    if ($atuais -notcontains $Chave) { Set-Content $chaves -Value ($atuais + $Chave) -Encoding Ascii }
+    if ($Chave.Split(' ')[1] -eq $Manutencao.Split(' ')[1]) { throw 'as duas chaves são a mesma' }
+    Copy-Item "$PSScriptRoot\longe-porta.ps1" "$dir\longe-porta.ps1" -Force
+    $limite = 'restrict,command="C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\ssh\longe-porta.ps1" '
+    # Tira linhas antigas destas chaves: uma sem limite, mais acima, valeria no lugar da nova.
+    $outras = @(Get-Content $chaves -ErrorAction SilentlyContinue | Where-Object {
+        $_ -and -not $_.Contains($Chave.Split(' ')[1]) -and -not $_.Contains($Manutencao.Split(' ')[1]) })
+    Set-Content $chaves -Value ($outras + $Manutencao + ($limite + $Chave)) -Encoding Ascii
     # SIDs de Administradores e SYSTEM: funcionam em qualquer idioma do Windows.
     icacls $chaves /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
     if ($LASTEXITCODE) { throw 'não consegui ajustar a permissão do arquivo de chaves' }

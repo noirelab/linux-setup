@@ -1,0 +1,78 @@
+#!/bin/sh
+# longe-tela apagar   apaga os monitores e passa o Sunshine para uma tela virtual
+# longe-tela acender  desfaz. Reiniciar o PC também desfaz: nada aqui é gravado em disco.
+# Não usa DDC nem dpms: por DDC os LG só voltam no botão, e com dpms desligado a tela não é transmitida.
+# ponytail: recarregar a config do Hyprland reacende os monitores; rodar "apagar" de novo resolve.
+VIRTUAL=LONGE
+FISICOS="HDMI-A-1 DP-1"
+PRINCIPAL=HDMI-A-1
+SUNSHINE=app-dev.lizardbyte.app.Sunshine.service
+: "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+# O desvio fica em /run, não no sunshine.conf: some no reboot.
+DESVIO="$XDG_RUNTIME_DIR/systemd/user/$SUNSHINE.d/longe-tela.conf"
+
+erro() { echo "longe-tela: $*" >&2; }
+ativo() { hyprctl monitors -j | jq -e --arg n "$1" 'any(.[]; .name == $n)' >/dev/null; }
+fisico_ativo() { for f in $FISICOS; do ativo "$f" && return 0; done; return 1; }
+# espera SEGUNDOS comando...: tenta a cada 0,5 s
+espera() {
+  n=$(($1 * 2)); shift
+  while ! "$@"; do n=$((n - 1)); [ "$n" -gt 0 ] || return 1; sleep 0.5; done
+}
+sunshine_ok() { curl -s -o /dev/null -m 2 http://localhost:47989/serverinfo; }
+# O Sunshine só abre a porta de vídeo enquanto transmite.
+transmitindo() { ss -Hlun 'sport = :47998' | grep -q .; }
+reiniciar_sunshine() {
+  systemctl --user daemon-reload && systemctl --user reset-failed "$SUNSHINE" 2>/dev/null
+  systemctl --user restart "$SUNSHINE" && espera 15 sunshine_ok
+}
+lua() { [ "$(hyprctl eval "$1")" = ok ]; }
+
+apagar() {
+  if [ -f "$DESVIO" ] && ativo "$VIRTUAL" && sunshine_ok; then
+    fisico_ativo || return 0   # já está apagado: não derruba a sessão aberta
+  elif transmitindo; then
+    erro "há um stream aberto, talvez o da TV. Feche-o antes de apagar as telas."; return 3
+  fi
+  lua "hl.monitor({ output = \"$VIRTUAL\", mode = \"1920x1080@60\", position = \"0x0\", scale = 1 })" || return 1
+  ativo "$VIRTUAL" || hyprctl output create headless "$VIRTUAL" >/dev/null
+  espera 5 ativo "$VIRTUAL" || { erro "a tela virtual não abriu"; return 1; }
+  if [ ! -f "$DESVIO" ]; then
+    mkdir -p "${DESVIO%/*}" || return 1
+    printf '[Service]\nExecStartPre=\nExecStart=\nExecStart=/usr/bin/sunshine output_name=%s\n' "$VIRTUAL" >"$DESVIO" || return 1
+    reiniciar_sunshine || { erro "o Sunshine não voltou na tela virtual"; return 1; }
+  fi
+  aberta=$(hyprctl activeworkspace -j | jq -r .name)
+  # Por último: até aqui os monitores continuam acesos.
+  for f in $FISICOS; do lua "hl.monitor({ output = \"$f\", disabled = true })" || return 1; done
+  espera 5 sem_fisico || { erro "os monitores não apagaram"; return 1; }
+  # A tela virtual abre numa workspace vazia: volta para a que estava em uso.
+  case "$aberta" in *[!0-9]*) aberta="name:$aberta" ;; esac
+  hyprctl dispatch "hl.dsp.focus({ workspace = \"$aberta\" })" >/dev/null
+  return 0
+}
+sem_fisico() { ! fisico_ativo; }
+
+acender() {
+  hyprctl reload >/dev/null
+  # Sem o principal, a tela virtual fica: é a única que ainda dá acesso.
+  espera 10 ativo "$PRINCIPAL" || { erro "$PRINCIPAL não voltou. Confira se ele está ligado no botão."; return 1; }
+  r=0
+  if [ -f "$DESVIO" ]; then
+    rm -f "$DESVIO"
+    reiniciar_sunshine || { erro "o Sunshine não voltou no $PRINCIPAL"; r=1; }
+  fi
+  ! ativo "$VIRTUAL" || hyprctl output remove "$VIRTUAL" >/dev/null
+  for f in $FISICOS; do espera 5 ativo "$f" || { erro "$f não voltou. Confira se ele está ligado no botão."; r=1; }; done
+  return $r
+}
+
+hyprctl monitors -j 2>/dev/null | jq -e . >/dev/null || { erro "o Hyprland não respondeu"; exit 1; }
+case "${1:-}" in
+  apagar)
+    apagar; r=$?
+    [ $r = 0 ] || [ $r = 3 ] || { erro "desfazendo"; acender; }
+    exit $r ;;
+  acender) acender ;;
+  *) echo "uso: longe-tela apagar|acender" >&2; exit 64 ;;
+esac

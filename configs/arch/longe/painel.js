@@ -72,6 +72,8 @@ function pintar() {
   p.disabled = enviando || !!pendente || (off ? !s.mesma_rede : !s.sunshine || s.transmitindo);
   $("ligar-windows").hidden = !off;
   $("ligar-windows").disabled = p.disabled;
+  $("acender").hidden = s.sistema !== "linux";
+  $("acender").disabled = enviando || !!pendente;
   for (const b of document.querySelectorAll("li button")) b.disabled = enviando || !!pendente || !s.energia_pronta;
 
   campo("d-sistema", NOMES[s.sistema]);
@@ -103,11 +105,11 @@ async function agir(acao, alvo) {
   enviando = true;
   pintar();
   try {
-    const r = await fetch(`/api/${acao}`, { method: "POST", signal: AbortSignal.timeout(20000) });
+    const r = await fetch(`/api/${acao}`, { method: "POST", signal: AbortSignal.timeout(60000) });
     const corpo = await r.json();
     if (!r.ok && troca && r.status !== 412) repetir();
     else if (!r.ok) { pendente = null; aviso(corpo.erro); }
-    else if (acao !== "conectar") pendente = { acao: troca ? "windows" : acao, alvo, inicio: Date.now(), caiu: false };
+    else if (acao !== "conectar" && acao !== "acender-telas") pendente = { acao: troca ? "windows" : acao, alvo, inicio: Date.now(), caiu: false };
   } catch {
     if (troca) repetir();
     else aviso("O painel não respondeu ao pedido.");
@@ -118,6 +120,8 @@ async function agir(acao, alvo) {
 
 $("principal").addEventListener("click", (e) => agir(e.currentTarget.dataset.acao));
 $("ligar-windows").addEventListener("click", () => agir("ligar", "windows"));
+
+$("acender").addEventListener("click", () => agir("acender-telas"));
 
 let escolhida = null;
 for (const b of document.querySelectorAll("li button")) {

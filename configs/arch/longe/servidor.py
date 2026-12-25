@@ -39,20 +39,11 @@ MAC = CONFIG["MAC"]
 BROADCAST = CONFIG["BROADCAST"]
 REDE_LOCAL = BROADCAST.rsplit(".", 1)[0] + "."
 PAGINA = Path(__file__).with_name("index.html")
-AJUDANTE = "/usr/local/bin/longe-energia"
 UNIDADE = "longe-stream"
 SSH = ["ssh", "-i", str(CASA / CONFIG["SSH_CHAVE"]), "-o", "IdentitiesOnly=yes",
        "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new",
        "-o", "ServerAliveInterval=2", "-o", "ServerAliveCountMax=3"]
-# Reiniciar cai no Limine, que entra no Linux. Para voltar ao Windows, só o próximo boot muda.
-ENERGIA_WINDOWS = {
-    "desligar": "shutdown /s /t 1",
-    "reiniciar": "shutdown /r /t 1",
-    "windows": "bcdedit /set {fwbootmgr} bootsequence {bootmgr} && shutdown /r /t 1",
-}
-# O Wake on LAN sempre cai no Linux; "Ligar no Windows" reinicia de lá em seguida.
-# Só vale logo após o boot, para não derrubar quem já estava usando a máquina.
-RECEM_LIGADO = "awk '{exit ($1 > 300)}' /proc/uptime"
+# maegor/longe-porta responde isto se o Linux já estava ligado quando pediram "Ligar no Windows".
 JA_LIGADO = 75
 
 HOSTS = {f"localhost:{PORTA}", f"127.0.0.1:{PORTA}"}
@@ -127,7 +118,7 @@ def energia_pronta():
     if not energia["pronta"] and time.monotonic() - energia["visto"] > 30:
         energia["visto"] = time.monotonic()
         try:
-            energia["pronta"] = rodar(ssh_cmd("linux", f"sudo -n -l {AJUDANTE} windows"), 8).returncode == 0
+            energia["pronta"] = rodar(ssh_cmd("linux", "pronto"), 8).returncode == 0
         except subprocess.TimeoutExpired:
             pass
     return energia["pronta"]
@@ -168,20 +159,18 @@ def conectar():
         raise Falha("Não consegui abrir o Moonlight.")
 
 
-def pedir_energia(acao, recem_ligado=False):
+def pedir_energia(acao):
     so, ssh, _ = sondar()
     if not ssh:
         raise Falha("O maegor não responde por SSH.")
-    comando = ENERGIA_WINDOWS[acao] if so == "windows" else f"sudo -n {AJUDANTE} {acao}"
-    if recem_ligado:
-        if so != "linux":
-            raise Falha("O maegor já está no Windows.")
-        comando = f"{RECEM_LIGADO} || exit {JA_LIGADO}; {comando}"
+    if acao == "windows-apos-ligar" and so != "linux":
+        raise Falha("O maegor já está no Windows.")
     try:
-        r = rodar(ssh_cmd(so, comando))
+        # A chave só fala com longe-porta (Linux) e longe-porta.ps1 (Windows), que recebem o nome da ação.
+        r = rodar(ssh_cmd(so, acao))
     except subprocess.TimeoutExpired:
         raise Falha("Sem confirmação do maegor. Confira se ele reiniciou ou desligou.") from None
-    if recem_ligado and r.returncode == JA_LIGADO:
+    if acao == "windows-apos-ligar" and r.returncode == JA_LIGADO:
         raise JaLigado("O maegor já estava ligado no Linux, talvez com alguém usando. Para trocar, use Reiniciar no Windows.")
     # 255 com a conexão caindo no meio é esperado: a máquina já está desligando.
     # Queda durante o kex é antes do comando, então não conta.
@@ -192,12 +181,26 @@ def pedir_energia(acao, recem_ligado=False):
         raise Falha("O maegor recusou o pedido. Veja o log com: journalctl --user -u longe-web")
 
 
+def acender_telas():
+    so, ssh, _ = sondar()
+    if so != "linux" or not ssh:
+        raise Falha("Só dá para acender as telas com o maegor ligado no Linux.")
+    try:
+        r = rodar(ssh_cmd("linux", "telas-acender"), 50)
+    except subprocess.TimeoutExpired:
+        raise Falha("Sem confirmação do maegor. Confira se as telas acenderam.") from None
+    if r.returncode:
+        print("acender-telas:", r.stderr.strip(), flush=True)
+        raise Falha("As telas não acenderam direito. " + r.stderr.strip()[:300])
+
+
 ACOES = {
     "ligar": ligar,
     "conectar": conectar,
+    "acender-telas": acender_telas,
     "reiniciar": lambda: pedir_energia("reiniciar"),
     "windows": lambda: pedir_energia("windows"),
-    "windows-apos-ligar": lambda: pedir_energia("windows", recem_ligado=True),
+    "windows-apos-ligar": lambda: pedir_energia("windows-apos-ligar"),
     "desligar": lambda: pedir_energia("desligar"),
 }
 
