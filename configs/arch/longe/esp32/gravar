@@ -58,8 +58,7 @@ def descobrir_chip(porta):
     except (esptool.FatalError, OSError) as e:
         raise SystemExit(f"O ESP32 não respondeu ({e}).\nSegure BOOT, aperte e solte RESET (EN), solte BOOT e rode de novo.")
     try:
-        nome = esp.CHIP_NAME
-        esp.hard_reset()
+        nome = esp.CHIP_NAME   # sem reiniciar: quem entrou no modo de gravação pelo BOOT continua nele
     finally:
         esp._port.close()
     if nome not in CHIPS:
@@ -145,6 +144,7 @@ def main():
     ferramenta("esptool", "--chip", chip.lower().replace("-", ""), "--port", porta, "--baud", "460800",
                "write-flash", "--erase-all", endereco, str(firmware))
     time.sleep(3)
+    print("Se parar aqui, aperte RESET (EN) uma vez.")
     porta = achar_porta(15)
     copiar(porta, {"wifi": wifi, "senha": senha, **segredos()})
     print("Testando pela internet (até 90 s)...")

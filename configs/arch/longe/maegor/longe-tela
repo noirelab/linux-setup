@@ -35,9 +35,11 @@ apagar() {
     erro "há um stream aberto, talvez o da TV. Feche-o antes de apagar as telas."; return 3
   fi
   lua "hl.monitor({ output = \"$VIRTUAL\", mode = \"1920x1080@60\", position = \"0x0\", scale = 1 })" || return 1
-  ativo "$VIRTUAL" || hyprctl output create headless "$VIRTUAL" >/dev/null
+  nova=
+  ativo "$VIRTUAL" || { nova=1; hyprctl output create headless "$VIRTUAL" >/dev/null; }
   espera 5 ativo "$VIRTUAL" || { erro "a tela virtual não abriu"; return 1; }
-  if [ ! -f "$DESVIO" ]; then
+  # Também reinicia se ele caiu ou se a tela virtual é outra: sem stream, apagar deixaria o PC sem saída.
+  if [ ! -f "$DESVIO" ] || [ -n "$nova" ] || ! sunshine_ok; then
     mkdir -p "${DESVIO%/*}" || return 1
     printf '[Service]\nExecStartPre=\nExecStart=\nExecStart=/usr/bin/sunshine output_name=%s\n' "$VIRTUAL" >"$DESVIO" || return 1
     reiniciar_sunshine || { erro "o Sunshine não voltou na tela virtual"; return 1; }

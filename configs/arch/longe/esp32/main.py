@@ -9,6 +9,7 @@ import time
 SERVIDOR = "ntfy.sh"
 VALIDADE = 60       # s: pedido mais velho ou adiantado que isso é ignorado
 SILENCIO = 100      # s: o ntfy manda uma linha vazia a cada 45 s; sem nada, a conexão morreu
+ACERTO = 6 * 3600   # s: de quanto em quanto tempo refaz a conexão e acerta o relógio, que deriva
 CAO = 240           # s: travou por mais que isso, reinicia sozinho
 # O relógio do ESP32 conta a partir de 2000, não de 1970.
 EPOCA = 946684800 if time.gmtime(0)[0] == 2000 else 0
@@ -52,8 +53,11 @@ def acordar(mac, ip, mascara):
         s.close()
 
 
-def escutar(cfg, rede, cao, ultimo):
-    """Fica na conexão até ela cair. Devolve o instante do último pedido aceito."""
+def escutar(cfg, rede, cao, visto):
+    """Fica na conexão até ela cair ou dar a hora de acertar o relógio.
+
+    visto["ultimo"] é o instante do último pedido aceito. Sobrevive a erro no meio, senão ele valeria duas vezes.
+    """
     import ssl
     s = socket.socket()
     try:
@@ -71,14 +75,15 @@ def escutar(cfg, rede, cao, ultimo):
         while t.readline() not in (b"\r\n", b""):
             pass
         print("longe: pronto")
-        while True:
+        inicio = time.time()
+        while time.time() - inicio < ACERTO:
             linha = t.readline(256)
             if not linha:
-                return ultimo
+                return
             cao()
-            pedido = conferir(linha, binascii.unhexlify(cfg["chave"]), time.time() + EPOCA, ultimo)
+            pedido = conferir(linha, binascii.unhexlify(cfg["chave"]), time.time() + EPOCA, visto["ultimo"])
             if pedido:
-                acao, ultimo = pedido
+                acao, visto["ultimo"] = pedido
                 if acao == "ligar":
                     acordar(cfg["mac"], *rede.ifconfig()[:2])
                 print("longe:", acao, "ok")
@@ -94,7 +99,7 @@ def principal():
         cfg = json.load(f)
     cao = machine.WDT(timeout=CAO * 1000).feed
     rede = network.WLAN(network.STA_IF)
-    ultimo = 0
+    visto = {"ultimo": 0}
     hora = None
     while True:
         try:
@@ -110,12 +115,16 @@ def principal():
                 else:
                     raise OSError("sem wi-fi")
                 print("longe: wi-fi ok")
-            # O relógio dele atrasa: acerta ao conectar e de novo a cada 6 h, quando a conexão cair.
-            if hora is None or time.time() - hora > 6 * 3600:
-                ntptime.settime()
-                hora = time.time()
+            if hora is None or time.time() - hora >= ACERTO:
+                try:
+                    ntptime.settime()
+                    hora = time.time()
+                except OSError:
+                    if hora is None:   # sem hora nenhuma não dá para conferir pedido
+                        raise
+                    print("longe: relógio não acertado")
             cao()
-            ultimo = escutar(cfg, rede, cao, ultimo)
+            escutar(cfg, rede, cao, visto)
         except Exception as e:   # queda de rede é rotina: tenta de novo para sempre
             print("longe: erro", repr(e))
         time.sleep(5)
