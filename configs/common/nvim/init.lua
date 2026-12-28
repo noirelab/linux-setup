@@ -10,7 +10,8 @@ vim.o.number = true
 vim.o.relativenumber = true
 vim.o.cursorline = true
 vim.o.signcolumn = "yes"
-vim.o.laststatus = 3
+vim.o.laststatus = 0 -- a barra fica no topo, junto das abas
+vim.o.ruler = false
 vim.o.showmode = false
 vim.o.splitright = true
 vim.o.splitbelow = true
@@ -28,36 +29,61 @@ vim.pack.add({
   "https://github.com/nvim-tree/nvim-web-devicons",
   "https://github.com/nvim-tree/nvim-tree.lua",
   "https://github.com/akinsho/bufferline.nvim",
-  "https://github.com/nvim-lualine/lualine.nvim",
   "https://github.com/coder/claudecode.nvim",
   "https://github.com/HiPhish/rainbow-delimiters.nvim",
   "https://github.com/nvim-treesitter/nvim-treesitter",
 }, { confirm = false })
 
--- Tema: Kanagawa Dragon (o preto), deixando a transparência do kitty
+-- Tema: base Kanagawa Dragon com as cores do kitty (arquivo gerado pelo noctalia).
+-- Sem o arquivo, ficam as cores originais do Kanagawa.
+local kitty = {}
+local arquivo_kitty = vim.fn.expand("~/.config/kitty/themes/noctalia.conf")
+if vim.fn.filereadable(arquivo_kitty) == 1 then
+  for _, linha in ipairs(vim.fn.readfile(arquivo_kitty)) do
+    local nome, cor = linha:match("^(%S+)%s+(#%x+)")
+    if nome then kitty[nome] = cor end
+  end
+end
+-- O terminal embutido usa as mesmas 16 cores do kitty (o Claude Code depende delas)
+for n = 0, 15 do
+  vim.g["terminal_color_" .. n] = kitty["color" .. n]
+end
+
 local transparente = true
 local opcoes_tema = {
   theme = "dragon",
   transparent = true,
+  terminalColors = false,
   colors = {
-    -- Paleta do dragon com mais brilho e saturação que a original
     palette = {
-      dragonWhite = "#eceee9",
-      dragonGray = "#cfcfc4",
-      dragonGray2 = "#bfbcb2",
-      dragonGray3 = "#9aa5a4",
-      dragonAsh = "#8f9a8f",
-      dragonRed = "#f07f76",
-      dragonOrange = "#e8a87c",
-      dragonOrange2 = "#f0a088",
-      dragonYellow = "#ecd08a",
-      dragonGreen = "#9fd69f",
-      dragonGreen2 = "#b0d086",
-      dragonAqua = "#8fd3c8",
-      dragonTeal = "#a3b8e8",
-      dragonBlue2 = "#8cc4e8",
-      dragonViolet = "#a9b4f0",
-      dragonPink = "#d3a8db",
+      dragonBlack0 = "#0a0a0b",
+      dragonBlack1 = "#0e0e10",
+      dragonBlack2 = "#141416",
+      dragonBlack3 = "#101012",
+      dragonBlack4 = "#1e1e21",
+      dragonBlack5 = "#2a2a2e",
+      dragonBlack6 = "#52525a",
+      waveBlue1 = "#2a2a2e",
+      waveBlue2 = "#3f3f46",
+      sumiInk6 = "#52525a",
+      oldWhite = kitty.color7,
+      fujiWhite = kitty.foreground,
+      dragonWhite = kitty.foreground,
+      dragonGray = kitty.color7,
+      dragonGray2 = "#a1a1aa",
+      dragonGray3 = "#a1a1aa",
+      dragonAsh = "#8b8b94",
+      dragonRed = kitty.color1,
+      dragonOrange = kitty.color3,
+      dragonOrange2 = kitty.color3,
+      dragonYellow = kitty.color11,
+      dragonGreen = kitty.color2,
+      dragonGreen2 = kitty.color2,
+      dragonAqua = kitty.color11,
+      dragonTeal = kitty.color14,
+      dragonBlue2 = kitty.color6,
+      dragonViolet = kitty.color5,
+      dragonPink = kitty.color3,
     },
     theme = { all = { ui = { bg_gutter = "none" } } },
   },
@@ -66,11 +92,17 @@ local function aplicar_tema()
   opcoes_tema.transparent = transparente
   opcoes_tema.overrides = function()
     local cores = {
-      Whitespace = { fg = "#3a3a3a" },
-      Comment = { fg = "#b4b4aa", italic = true },
-      LineNr = { fg = "#8a8a82" },
-      WinSeparator = { fg = "#b4b4aa" },
-      NvimTreeWinSeparator = { fg = "#b4b4aa" },
+      Whitespace = { fg = "#2a2a2e" },
+      Comment = { fg = "#8b8b94", italic = true },
+      LineNr = { fg = "#6b6b74" },
+      CursorLineNr = { fg = kitty.color4, bold = true },
+      WinSeparator = { fg = "#2a2a2e" },
+      NvimTreeWinSeparator = { fg = "#2a2a2e" },
+      Directory = { fg = kitty.foreground },
+      NvimTreeFolderName = { fg = kitty.foreground },
+      NvimTreeOpenedFolderName = { fg = kitty.foreground, bold = true },
+      NvimTreeFolderIcon = { fg = "#a1a1aa" },
+      NvimTreeRootFolder = { fg = kitty.color4, bold = true },
     }
     if transparente then
       cores.NvimTreeNormal = { bg = "none" }
@@ -83,81 +115,171 @@ local function aplicar_tema()
 end
 aplicar_tema()
 
+-- Onde a árvore abre arquivos: na última janela de código, senão em outra; só com
+-- o Claude na tela, divide ao lado dele em vez de tomar a janela
+local function janela_de_codigo()
+  local janelas = vim.api.nvim_tabpage_list_wins(0)
+  table.insert(janelas, 1, vim.fn.win_getid(vim.fn.winnr("#")))
+  for _, janela in ipairs(janelas) do
+    if janela ~= 0 and vim.api.nvim_win_get_config(janela).relative == ""
+      and vim.bo[vim.api.nvim_win_get_buf(janela)].buftype == "" then
+      return janela
+    end
+  end
+  local vazio = vim.api.nvim_create_buf(false, true)
+  vim.bo[vazio].bufhidden = "wipe"
+  return vim.api.nvim_open_win(vazio, false, { split = vim.bo.buftype == "terminal" and "left" or "right" })
+end
+
+-- Vai para uma aba: foca a janela que já mostra o arquivo ou abre na de código.
+-- O Claude nunca ocupa a janela de código; escondido, volta para o painel dele.
+local function ir_para_aba(buf)
+  local janela = vim.fn.bufwinid(buf)
+  if janela == -1 and vim.bo[buf].filetype == "claudecode" then
+    vim.cmd("ClaudeCodeFocus")
+    return
+  end
+  if janela == -1 then
+    janela = janela_de_codigo()
+    vim.api.nvim_win_set_buf(janela, buf)
+  end
+  vim.api.nvim_set_current_win(janela)
+  if vim.bo[buf].buftype == "terminal" then vim.cmd("startinsert") end
+end
+
+local function abas()
+  return vim.tbl_map(function(aba) return aba.id end, require("bufferline").get_elements().elements)
+end
+
+local function andar_abas(passo)
+  local lista = abas()
+  if #lista == 0 then return end
+  local atual = vim.fn.index(lista, vim.api.nvim_get_current_buf()) -- -1 fora das abas (árvore)
+  if atual == -1 and passo < 0 then atual = 0 end
+  ir_para_aba(lista[(atual + passo) % #lista + 1])
+end
+
+-- Fecha a aba perguntando se há algo não salvo; a do Claude não fecha
+local function fechar_aba(buf)
+  if vim.bo[buf].buftype ~= "terminal" then
+    vim.cmd("confirm bdelete " .. buf)
+  end
+end
+
+-- Branch da pasta atual, para a barra do topo
+local branch = ""
+vim.api.nvim_create_autocmd({ "VimEnter", "DirChanged", "FocusGained", "BufEnter" }, {
+  callback = function()
+    vim.system({ "git", "branch", "--show-current" }, { text = true, cwd = vim.fn.getcwd() }, vim.schedule_wrap(function(r)
+      branch = r.code == 0 and vim.trim(r.stdout) or ""
+      vim.cmd.redrawtabline()
+    end))
+  end,
+})
+vim.api.nvim_create_autocmd("ModeChanged", { callback = function() vim.cmd.redrawtabline() end })
+
 -- Árvore de arquivos à esquerda
 require("nvim-tree").setup({
   view = { width = 24 },
   update_focused_file = { enable = true },
+  actions = { open_file = { window_picker = { picker = janela_de_codigo } } },
+  on_attach = function(buf)
+    require("nvim-tree.api").map.on_attach.default(buf)
+    -- Por padrão a árvore usa Ctrl+e para outra coisa; aqui ele a fecha
+    vim.keymap.del("n", "<C-e>", { buffer = buf })
+  end,
 })
 
--- Abas no topo (cada arquivo aberto vira uma)
+-- Barra única no topo: modo, abas (arquivos e Claude), branch e pasta
 require("bufferline").setup({
   options = {
     offsets = { { filetype = "NvimTree", text = "Arquivos", text_align = "center" } },
     show_close_icon = false,
-    separator_style = "slant",
-    always_show_bufferline = true,
+    separator_style = "thin",
+    left_mouse_command = ir_para_aba,
+    close_command = fechar_aba,
+    right_mouse_command = false,
+    -- Buffer vazio sem nome não vira aba
+    custom_filter = function(buf)
+      return vim.api.nvim_buf_get_name(buf) ~= ""
+    end,
+    custom_areas = {
+      left = function()
+        local modo = vim.api.nvim_get_mode().mode:sub(1, 1):upper()
+        return { { text = " " .. modo .. " ", fg = "#0a0a0b", bg = kitty.color4 or "#8ba4b0", bold = true } }
+      end,
+      right = function()
+        -- Em janela estreita, o espaço é das abas
+        if vim.o.columns < 90 and #abas() > 1 then return {} end
+        return {
+          { text = branch ~= "" and " " .. branch:gsub("%%", "%%%%") .. " " or "", fg = kitty.color3 },
+          { text = " " .. vim.fn.fnamemodify(vim.fn.getcwd(), ":~"):gsub("%%", "%%%%") .. " ", fg = "#a1a1aa" },
+        }
+      end,
+    },
   },
   highlights = {
-    buffer_selected = { bg = "#282727", bold = true, italic = false },
-    close_button_selected = { bg = "#282727" },
-    modified_selected = { bg = "#282727" },
-    separator_selected = { fg = "#0d0c0c", bg = "#282727" },
-    background = { bg = "#181616" },
-    close_button = { bg = "#181616" },
-    modified = { bg = "#181616" },
-    separator = { fg = "#0d0c0c", bg = "#181616" },
-    fill = { bg = "#0d0c0c" },
-  },
-})
-
--- Barra inferior
-local barra = require("lualine.themes.kanagawa")
-for _, modo in pairs(barra) do
-  if modo.c then
-    modo.c.bg = "NONE"
-  end
-end
-require("lualine").setup({
-  options = { theme = barra, globalstatus = true, component_separators = "", section_separators = "" },
-  sections = {
-    lualine_a = { { "mode", fmt = function(m) return m:sub(1, 1) end } },
-    lualine_b = {},
-    lualine_c = {
-      { function() return vim.fn.fnamemodify(vim.fn.getcwd(), ":~") end, color = { fg = "#8ba4b0", gui = "bold" } },
-      { "filetype", icon_only = true, padding = { left = 1, right = 0 } },
-      { "filename", path = 0 },
-      { "branch", color = { fg = "#b6927b", gui = "bold" } },
-    },
-    lualine_x = {
-      "diagnostics",
-      { function() return #vim.lsp.get_clients({ bufnr = 0 }) > 0 and "[LSP]" or "" end },
-      { "filetype", icons_enabled = false, fmt = string.upper },
-    },
-    lualine_y = {},
-    lualine_z = { "%l/%L:%c", "progress" },
+    fill = { bg = "NONE" },
+    background = { bg = "NONE" },
+    close_button = { bg = "NONE" },
+    modified = { bg = "NONE" },
+    separator = { fg = "#2a2a2e", bg = "NONE" },
+    buffer_selected = { bg = "#1e1e21", bold = true, italic = false },
+    close_button_selected = { bg = "#1e1e21" },
+    modified_selected = { bg = "#1e1e21" },
+    indicator_selected = { fg = kitty.color4, bg = "#1e1e21" },
   },
 })
 
 -- Nome do arquivo no topo de cada divisão
-vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
+vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter", "TermOpen" }, {
   callback = function()
     if vim.api.nvim_win_get_config(0).relative == "" then
-      vim.wo.winbar = vim.bo.buftype == "" and " %t %m" or ""
+      vim.wo.winbar = vim.bo.buftype == "" and vim.fn.expand("%") ~= "" and " %t %m" or ""
     end
   end,
 })
 
 -- Claude Code em um painel à direita (terminal embutido, sem dependências)
 require("claudecode").setup({
-  terminal = { provider = "native", split_side = "right", split_width_percentage = 0.35 },
+  terminal = { provider = "native", split_side = "right", split_width_percentage = 0.35, show_native_term_exit_tip = false },
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "claudecode",
+  callback = function(args)
+    -- Claude encerrado e sozinho na tela: sai do nvim (com algo não salvo, o :quit recusa)
+    vim.api.nvim_create_autocmd("TermClose", {
+      buffer = args.buf,
+      callback = vim.schedule_wrap(function()
+        if vim.v.exiting == vim.NIL and vim.fn.winnr("$") == 1 and vim.api.nvim_get_current_buf() == args.buf then
+          pcall(vim.cmd.quit)
+        end
+      end),
+    })
+  end,
 })
 
 -- Atalhos
 local map = vim.keymap.set
 map("n", "<leader>e", "<cmd>NvimTreeToggle<cr>", { desc = "Árvore" })
-map("n", "<S-h>", "<cmd>BufferLineCyclePrev<cr>", { desc = "Aba anterior" })
-map("n", "<S-l>", "<cmd>BufferLineCycleNext<cr>", { desc = "Próxima aba" })
-map("n", "<leader>x", "<cmd>bdelete<cr>", { desc = "Fechar aba" })
+map({ "n", "t" }, "<C-e>", function()
+  vim.cmd("NvimTreeToggle")
+  -- Fechou a árvore e caiu no Claude: já volta digitando
+  if vim.bo.buftype == "terminal" then vim.cmd("startinsert") end
+end, { desc = "Árvore" })
+map("n", "<S-h>", function() andar_abas(-1) end, { desc = "Aba anterior" })
+map("n", "<S-l>", function() andar_abas(1) end, { desc = "Próxima aba" })
+-- Com Alt funciona também de dentro do Claude
+map({ "n", "t" }, "<A-h>", function() andar_abas(-1) end, { desc = "Aba anterior" })
+map({ "n", "t" }, "<A-l>", function() andar_abas(1) end, { desc = "Próxima aba" })
+for n = 1, 9 do
+  map({ "n", "t" }, "<A-" .. n .. ">", function()
+    local buf = abas()[n]
+    if buf then ir_para_aba(buf) end
+  end, { desc = "Ir para a aba " .. n })
+end
+map("n", "<leader>x", function() fechar_aba(vim.api.nvim_get_current_buf()) end, { desc = "Fechar aba" })
 map("n", "<leader>v", "<cmd>vsplit<cr>", { desc = "Dividir a tela" })
 map("n", "<leader>c", "<cmd>ClaudeCode<cr>", { desc = "Abrir ou fechar o Claude" })
 map("v", "<leader>s", "<cmd>ClaudeCodeSend<cr>", { desc = "Enviar seleção ao Claude" })
@@ -181,13 +303,6 @@ end
 vim.api.nvim_create_autocmd("FileType", {
   callback = function(args)
     pcall(vim.treesitter.start, args.buf)
-  end,
-})
-
--- Ao abrir o nvim, mostrar a árvore e manter o cursor no código
-vim.api.nvim_create_autocmd("VimEnter", {
-  callback = function()
-    require("nvim-tree.api").tree.toggle({ focus = false })
   end,
 })
 
