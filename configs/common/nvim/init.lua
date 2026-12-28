@@ -187,9 +187,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- Ao abrir o nvim, mostrar a árvore e manter o cursor no código
 vim.api.nvim_create_autocmd("VimEnter", {
   callback = function()
-    if vim.o.columns >= 80 then
-      require("nvim-tree.api").tree.toggle({ focus = false })
-    end
+    require("nvim-tree.api").tree.toggle({ focus = false })
   end,
 })
 
