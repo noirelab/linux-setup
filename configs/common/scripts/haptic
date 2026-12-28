@@ -6,9 +6,9 @@ Fala direto com o hidraw do receiver Bolt, sem passar pelo agent do OpenLogi.
 """
 import glob, os, select, sys, time
 
-DEV_INDEX = 2        # slot do mouse no receiver (openlogi list: "slot 2")
+DEV_INDEX = 0        # slot do mouse no receiver (1 a 6), descoberto por find_mouse
 SW_ID = 0x0B
-CACHE = os.path.expanduser("~/.cache/haptic-feature-index")
+CACHE = os.path.expanduser("~/.cache/haptic-slot-feature")
 
 def hidraw_path():
     # a interface do receiver com report longo (0x11) e usage page vendor ff00
@@ -26,22 +26,30 @@ def send(fd, feature, func, params=b""):
     msg = bytes([0x11, DEV_INDEX, feature, (func << 4) | SW_ID]) + params
     os.write(fd, msg.ljust(20, b"\0"))
 
-def feature_index(fd):
-    if os.path.exists(CACHE):
-        return int(open(CACHE).read())
-    send(fd, 0x00, 0, bytes([0x19, 0xB0]))
-    end = time.time() + 1
-    while time.time() < end:
-        if select.select([fd], [], [], 0.2)[0]:
-            r = os.read(fd, 64)
-            if len(r) >= 5 and r[0] == 0x11 and r[1] == DEV_INDEX and r[2] == 0x00 and r[3] & 0xF == SW_ID:
-                idx = r[4]
-                if idx == 0:
-                    sys.exit("haptic: mouse sem a feature 0x19b0")
-                os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-                open(CACHE, "w").write(str(idx))
-                return idx
-    sys.exit("haptic: mouse não respondeu (dormindo?)")
+def find_mouse(fd):
+    """Acha o slot do mouse e o índice da feature 0x19b0 nele."""
+    # cache descartado em reply() quando o mouse não responde (pareado em outro slot)
+    global DEV_INDEX
+    try:
+        DEV_INDEX, idx = map(int, open(CACHE).read().split())
+        return idx
+    except (OSError, ValueError):
+        pass
+    for DEV_INDEX in list(range(1, 7)) * 3:    # o mouse pode levar um instante para acordar
+        send(fd, 0x00, 0, bytes([0x19, 0xB0]))
+        end = time.time() + 0.6
+        while time.time() < end:
+            if select.select([fd], [], [], 0.1)[0]:
+                r = os.read(fd, 64)
+                if r[:4] == bytes([0x10, DEV_INDEX, 0x8F, 0x00]):
+                    break  # slot vazio ou mouse dormindo
+                if len(r) >= 5 and r[0] == 0x11 and r[1] == DEV_INDEX and r[2] == 0x00 and r[3] & 0xF == SW_ID:
+                    if r[4] == 0:
+                        break  # outro aparelho, sem vibração
+                    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+                    open(CACHE, "w").write(f"{DEV_INDEX} {r[4]}")
+                    return r[4]
+    sys.exit("haptic: mouse com vibração não encontrado (dormindo?)")
 
 def reply(fd, idx, func):
     end = time.time() + 1
@@ -50,10 +58,14 @@ def reply(fd, idx, func):
             r = os.read(fd, 64)
             if r[0] == 0x11 and r[1] == DEV_INDEX and r[2] == idx and r[3] == (func << 4 | SW_ID):
                 return r
+    try:
+        os.remove(CACHE)
+    except FileNotFoundError:
+        pass
     sys.exit("haptic: mouse não respondeu")
 
 fd = os.open(hidraw_path(), os.O_RDWR)
-idx = feature_index(fd)
+idx = find_mouse(fd)
 if sys.argv[1:2] == ["intensity"]:
     level = int(sys.argv[2])
     assert 0 <= level <= 100, "intensidade 0-100"
@@ -63,3 +75,4 @@ if sys.argv[1:2] == ["intensity"]:
     print("intensidade agora:", reply(fd, idx, 2)[5])
 else:
     send(fd, idx, 4, bytes([int(sys.argv[1]) if len(sys.argv) > 1 else 1]))
+    reply(fd, idx, 4)
