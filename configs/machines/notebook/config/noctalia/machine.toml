@@ -1,1 +1,21 @@
 # So do notebook. O Noctalia junta todo *.toml desta pasta com o config.toml.
+
+# Musica na esquerda e bateria do notebook na direita. A capsula fica no widget: um capsule_group aqui substituiria todos os do config.toml
+[bar.default]
+start = ["group:ws", "media", "active_window"]
+end = ["group:status", "battery", "group:time"]
+
+[widget.battery]
+capsule = true
+capsule_fill = "#e6ecff"
+capsule_opacity = 0.12
+capsule_border = "#ffffff26"
+capsule_foreground = "#f2f2f5"
+capsule_padding = 12
+
+# A faixa esquerda corta em ~1/3 da tela: as duas larguras somadas precisam caber
+[widget.media]
+max_length = 195
+
+[widget.active_window]
+max_length = 140
