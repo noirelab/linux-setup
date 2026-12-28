@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Cor fixa e bateria no AULA F99 Pro pelo receptor 2.4G (Compx 3554:fa09).
+"""Cor fixa (receptor 2.4G, Compx 3554:fa09) e bateria (2.4G ou cabo, 258a:010c) no AULA F99 Pro.
 
 Usa só o comando 0x88 (luz ao vivo, report 0x13), que não grava nada no
 teclado: ao parar, a iluminação normal volta. Com --bateria PATH, também
-lê o feature report 0x06 periodicamente e publica JSON de forma atômica.
+consulta a bateria periodicamente e publica JSON de forma atômica.
 Com --sem-cor --bateria PATH, publica só a bateria sem sobrescrever a luz.
 Uso: teclado-cor [RRGGBB] [--segundos N] [--ajustar] [--simular] [--bateria PATH] [--sem-cor]
 """
 import argparse
 import contextlib
-import errno
 import fcntl
 import glob
 import json
-import math
 import os
 import select
 import sys
@@ -26,40 +24,115 @@ REPORT = 0x13
 CMD_LUZ = 0x88
 LEDS = range(113)  # índices 0 a 112, conforme o mapa do AULA F99 no OpenRGB
 
-BATERIA_REPORT = 0x06
-BATERIA_LEN = 8
+# Bateria: comandos só de leitura. A resposta traz [porcentagem, flags]; flags & 0x10 = carregando.
+CMD_BATERIA_24G = 0x4A
+CMD_BATERIA_CABO = 0x87
+CABO_LEN = 520
 BATERIA_INTERVALO = 30.0
-# <linux/hidraw.h>: HIDIOCGFEATURE(len) = _IOC(_IOC_WRITE|_IOC_READ, 'H', 0x07, len)
-HIDIOCGFEATURE_8 = (3 << 30) | (BATERIA_LEN << 16) | (ord("H") << 8) | 0x07
+PRESENCA_INTERVALO = 3.0
+# <linux/hidraw.h>: HIDIOCSFEATURE(len) e HIDIOCGFEATURE(len)
+HIDIOCSFEATURE_CABO = (3 << 30) | (CABO_LEN << 16) | (ord("H") << 8) | 0x06
+HIDIOCGFEATURE_CABO = (3 << 30) | (CABO_LEN << 16) | (ord("H") << 8) | 0x07
 
 
-def achar_receptor():
+def achar(hid_id, assinatura):
     for d in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
         try:
             with open(f"{d}/device/uevent") as f:
-                if "HID_ID=0003:00003554:0000FA09" not in f.read().splitlines():
+                if f"HID_ID=0003:{hid_id}" not in f.read().splitlines():
                     continue
             with open(f"{d}/device/report_descriptor", "rb") as f:
-                # usage page 0xFF02, report 0x13
-                if f.read().startswith(bytes.fromhex("0602ff0902a1018513")):
+                if bytes.fromhex(assinatura) in f.read():
                     return "/dev/" + os.path.basename(d)
         except OSError:
             continue
     return None
 
 
-def ler_bateria(fd):
-    buf = bytearray(BATERIA_LEN)
-    buf[0] = BATERIA_REPORT
-    try:
-        n = fcntl.ioctl(fd, HIDIOCGFEATURE_8, buf, True)
-    except OSError as e:
-        if e.errno in (errno.ENODEV, errno.EBADF):
-            raise
+def achar_receptor():
+    # usage page 0xFF02, report 0x13
+    return achar("00003554:0000FA09", "0602ff0902a1018513")
+
+
+def achar_cabo():
+    # usage page 0xFF00, report 0x06
+    return achar("0000258A:0000010C", "0600ff0901a1018506")
+
+
+def interpretar(pct, flags):
+    # Logo depois de plugar, o teclado responde 0 enquanto não está pronto
+    if not 1 <= pct <= 100:
         return None
-    if n >= 4 and buf[0] == BATERIA_REPORT and buf[3] <= 100:
-        return {"percent": buf[3], "charging": False, "updatedAt": int(time.time())}
+    return {"percent": pct, "charging": bool(flags & 0x10), "updatedAt": int(time.time())}
+
+
+def resposta_cabo(r):
+    if len(r) >= 10 and r[0] == 0x06 and r[1] == CMD_BATERIA_CABO:
+        return interpretar(r[8], r[9])
     return None
+
+
+def resposta_24g(r):
+    if (len(r) == 20 and r[0] == REPORT and r[1] == CMD_BATERIA_24G
+            and r[4] & 0x0F >= 2 and r[19] == sum(r[:19]) & 0xFF):
+        return interpretar(r[5], r[6])
+    return None
+
+
+def ler_cabo(no):
+    with open(no, "r+b", buffering=0) as f:
+        buf = bytearray(CABO_LEN)
+        buf[:8] = bytes([0x06, CMD_BATERIA_CABO, 0x02, 0, 1, 0, 2, 0])
+        fcntl.ioctl(f, HIDIOCSFEATURE_CABO, buf, True)
+        time.sleep(0.05)  # sem a pausa a resposta vem vazia
+        buf = bytearray(CABO_LEN)
+        buf[0] = 0x06
+        fcntl.ioctl(f, HIDIOCGFEATURE_CABO, buf, True)
+        return resposta_cabo(buf)
+
+
+def ler_24g(no):
+    p = bytes([REPORT, CMD_BATERIA_24G, 1]).ljust(19, b"\0")
+    with open(no, "r+b", buffering=0) as f:
+        f.write(p + bytes([sum(p) & 0xFF]))
+        fim = time.monotonic() + 1.5
+        while (resta := fim - time.monotonic()) > 0:
+            if select.select([f], [], [], resta)[0]:
+                dados = resposta_24g(f.read(64))
+                if dados is not None:
+                    return dados
+    return None
+
+
+def ler_bateria():
+    """Cabo primeiro: com ele plugado, o teclado não responde pelo receptor."""
+    for no, ler in ((achar_cabo(), ler_cabo), (achar_receptor(), ler_24g)):
+        if no is None:
+            continue
+        try:
+            dados = ler(no)
+        except OSError as e:
+            print(f"teclado-cor: erro ao ler bateria em {no}: {e}", file=sys.stderr)
+            continue
+        if dados is not None:
+            return dados
+    return None
+
+
+def publicar_bateria(caminho):
+    """Lê a cada 30 s, e logo que o teclado troca entre cabo e receptor."""
+    anterior, proxima, tentativas = None, 0.0, 0
+    while True:
+        nos = (achar_cabo(), achar_receptor())
+        if nos != anterior:
+            anterior, tentativas = nos, 5  # recém-plugado, o teclado demora a responder
+        if tentativas or time.monotonic() >= proxima:
+            dados = ler_bateria()
+            if dados is not None:
+                salvar_bateria(caminho, dados)
+            tentativas = max(0, tentativas - 1) if dados is None else 0
+            proxima = time.monotonic() + BATERIA_INTERVALO
+        time.sleep(PRESENCA_INTERVALO)
 
 
 def salvar_bateria(caminho, dados):
@@ -135,8 +208,8 @@ def main():
     if o.sem_cor:
         if o.cor is not None:
             a.error("--sem-cor não aceita cor")
-        if o.ajustar or o.simular:
-            a.error("--sem-cor não pode ser usado com --ajustar ou --simular")
+        if o.ajustar or o.simular or o.segundos is not None:
+            a.error("--sem-cor não pode ser usado com --ajustar, --simular ou --segundos")
         if not o.bateria:
             a.error("--sem-cor requer --bateria")
         rgb = None
@@ -148,6 +221,9 @@ def main():
             a.error("cor deve ser RRGGBB")
         if len(rgb) != 3:
             a.error("cor deve ser RRGGBB")
+    if o.sem_cor:
+        publicar_bateria(o.bateria)
+        return
     no = achar_receptor()
     if o.simular:
         print(no)
@@ -158,43 +234,18 @@ def main():
         sys.exit("receptor do teclado não encontrado")
     fim = time.monotonic() + o.segundos if o.segundos is not None else float("inf")
     prox_bateria = 0.0
-    if o.sem_cor:
-        modo = "rb"
-    elif o.bateria:
-        modo = "r+b"
-    else:
-        modo = "wb"
-    with open(no, modo, buffering=0) as f:
+    with open(no, "wb", buffering=0) as f:
         if o.ajustar:
             ajustar(f, rgb)
             return
-        poller = None
-        if o.sem_cor:
-            poller = select.poll()
-            poller.register(f.fileno(), 0)
-        while True:
-            agora = time.monotonic()
-            if agora >= fim:
-                break
-            if not o.sem_cor:
-                enviar(f, rgb)
-                agora = time.monotonic()
-            if o.bateria and agora >= prox_bateria:
-                dados = ler_bateria(f.fileno())
+        while time.monotonic() < fim:
+            enviar(f, rgb)
+            if o.bateria and time.monotonic() >= prox_bateria:
+                dados = ler_bateria()
                 if dados is not None:
                     salvar_bateria(o.bateria, dados)
-                prox_bateria = agora + BATERIA_INTERVALO
-            restante = fim - time.monotonic()
-            if restante <= 0:
-                break
-            if o.sem_cor:
-                espera = min(max(0.0, prox_bateria - time.monotonic()), restante)
-                if espera > 0:
-                    eventos = poller.poll(max(1, math.ceil(espera * 1000)))
-                    if any(ev & (select.POLLERR | select.POLLHUP | select.POLLNVAL) for _, ev in eventos):
-                        sys.exit("receptor do teclado desconectado")
-            else:
-                time.sleep(min(0.8, restante))
+                prox_bateria = time.monotonic() + BATERIA_INTERVALO
+            time.sleep(max(0.0, min(0.8, fim - time.monotonic())))
 
 
 if __name__ == "__main__":

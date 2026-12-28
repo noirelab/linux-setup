@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lê a bateria do MX Master 4 (Logi Bolt, HID++ 2.0) e do Aula F99 Pro (dongle 2.4G).
+"""Lê a bateria do MX Master 4 (Bluetooth ou Logi Bolt, HID++ 2.0) e do Aula F99 Pro (via teclado-cor).
 
 Imprime JSON no stdout:
   {"mouse": {"percent": 80, "charging": true}, "keyboard": {"percent": 100, "charging": false}}
@@ -11,7 +11,6 @@ import argparse
 from collections.abc import Callable, Iterator
 import contextlib
 import errno
-import fcntl
 import glob
 import json
 import math
@@ -19,6 +18,7 @@ import os
 import select
 import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -40,19 +40,13 @@ MAX_WAKE_ATTEMPTS = 3
 MAX_DRAIN_PACKETS = 64
 READ_BUF_SIZE = 64
 
-# Compx 2.4G Wireless Receiver (Aula F99 Pro)
-# Em modo normal, teclado-cor.service (root) publica apenas a bateria aqui,
+MOUSE_BT_NAME = "MX Master 4"
+
+# Aula F99 Pro (cabo ou 2.4G): teclado-cor.service (root) consulta e publica aqui,
 # mantendo /dev/hidraw restrito a root.
 KBD_STATE_PATH = "/run/teclado-cor/battery.json"
 KBD_STATE_MAX_AGE_S = 180
 KBD_STATE_MAX_BYTES = 512
-KBD_HID_ID = "HID_ID=0003:00003554:0000FA09"
-KBD_FEATURE_SIG = bytes.fromhex("0604ff0902a1018506")
-KBD_REPORT_ID = 0x06
-KBD_REPORT_LEN = 8
-
-# <linux/hidraw.h>: HIDIOCGFEATURE(len) = _IOC(_IOC_WRITE|_IOC_READ, 'H', 0x07, len)
-HIDIOCGFEATURE_8 = (3 << 30) | (KBD_REPORT_LEN << 16) | (ord("H") << 8) | 0x07
 
 PROCESS_TIMEOUT_S = 15
 _POLL_FATAL = select.POLLERR | select.POLLHUP | select.POLLNVAL
@@ -256,8 +250,31 @@ def _unified_battery(fd: int, idx: int, debug: list[str]) -> BatteryInfo | None:
     }
 
 
+def _read_mouse_bluetooth(debug: list[str]) -> BatteryInfo | None:
+    """Bateria pelo BlueZ, só se o mouse estiver conectado por Bluetooth (não informa carga em curso)."""
+    try:
+        out = subprocess.run(
+            ["/usr/bin/busctl", "--json=short", "call", "org.bluez", "/",
+             "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"],
+            capture_output=True, timeout=3, check=True,
+        ).stdout
+        for ifaces in json.loads(out)["data"][0].values():
+            dev = ifaces.get("org.bluez.Device1", {})
+            bat = ifaces.get("org.bluez.Battery1")
+            if bat and dev.get("Name", {}).get("data") == MOUSE_BT_NAME and dev["Connected"]["data"]:
+                debug.append("mouse via bluetooth")
+                return {"percent": min(bat["Percentage"]["data"], 100), "charging": False}
+    except (OSError, subprocess.SubprocessError, ValueError, LookupError) as e:
+        debug.append(f"mouse bluetooth err={e}")
+    return None
+
+
 def read_mouse(debug: list[str]) -> tuple[BatteryInfo | None, str | None]:
-    """Lê a bateria do MX Master 4 via receptor Logi Bolt (HID++ 2.0)."""
+    """Lê a bateria do MX Master 4 via Bluetooth ou receptor Logi Bolt (HID++ 2.0)."""
+    bt = _read_mouse_bluetooth(debug)
+    if bt is not None:
+        return bt, None
+
     path = _find_hidraw(
         BOLT_HID_ID,
         lambda desc: desc.startswith(BOLT_DESC_PREFIX) and b"\x85\x11" in desc,
@@ -290,7 +307,8 @@ def read_mouse(debug: list[str]) -> tuple[BatteryInfo | None, str | None]:
         return None, err
 
 
-def _read_keyboard_state_file(debug: list[str]) -> tuple[BatteryInfo | None, str | None]:
+def read_keyboard(debug: list[str]) -> tuple[BatteryInfo | None, str | None]:
+    """Lê a bateria do Aula F99 Pro publicada em /run/teclado-cor/battery.json."""
     try:
         fd = os.open(KBD_STATE_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
     except FileNotFoundError:
@@ -340,37 +358,6 @@ def _read_keyboard_state_file(debug: list[str]) -> tuple[BatteryInfo | None, str
         return None, "stale_reading"
 
     return {"percent": pct, "charging": charging}, None
-
-
-def read_keyboard(debug: list[str]) -> tuple[BatteryInfo | None, str | None]:
-    """Lê a bateria do Aula F99 Pro via /run/teclado-cor/battery.json (fallback hidraw)."""
-    res, state_err = _read_keyboard_state_file(debug)
-    if res is not None:
-        return res, None
-
-    path = _find_hidraw(KBD_HID_ID, lambda desc: KBD_FEATURE_SIG in desc)
-    if not path:
-        return None, "not_found"
-    debug.append(f"keyboard path={path}")
-
-    try:
-        with _open_hidraw(path, os.O_RDONLY | os.O_NONBLOCK) as fd:
-            buf = bytearray(KBD_REPORT_LEN)
-            buf[0] = KBD_REPORT_ID
-            try:
-                n = fcntl.ioctl(fd, HIDIOCGFEATURE_8, buf, True)
-            except OSError as e:
-                debug.append(f"keyboard ioctl err={e}")
-                return None, "ioctl_failed"
-            debug.append(f"keyboard n={n} raw={bytes(buf[: max(0, n)]).hex(' ')}")
-            if n >= 4 and buf[0] == KBD_REPORT_ID and buf[3] <= 100:
-                return {"percent": buf[3], "charging": False}, None
-            return None, "invalid_report"
-    except OSError as e:
-        debug.append(f"keyboard open err={e}")
-        if e.errno in (errno.EACCES, errno.EPERM):
-            return None, state_err or "service_unavailable"
-        return None, "open_failed"
 
 
 def main() -> int:

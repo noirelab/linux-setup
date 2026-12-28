@@ -33,6 +33,8 @@ Armadilhas que custaram tempo:
 - **O byte de bateria do teclado ainda não foi validado.** Foi lido como 100 com a bateria
   cheia (barra do teclado toda verde). Só se confirma quando a carga cair. Se ele ficar preso
   em 100, o campo certo deve estar no canal de comando `FF02` (report `0x13`, 19 bytes).
+  Confirmado em 2026-12-28: ficou em 100 com a bateria acabando. O comando certo é o `0x4A`
+  (ver `configs/common/scripts/teclado-cor`); este widget ainda não foi corrigido.
 - Se o mouse for conectado por outro receiver ou por Bluetooth, os IDs de `hid.rs` mudam.
 
 ## Como desenha
