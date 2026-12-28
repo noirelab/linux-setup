@@ -19,6 +19,9 @@ for _, name in ipairs({
     -- AULA F99 Pro pelo receptor 2.4G
     "compx-2.4g-wireless-receiver",
     "compx-2.4g-wireless-receiver-keyboard",
+    -- AULA F99 Pro pelo cabo
+    "by-tech-gaming-keyboard",
+    "by-tech-gaming-keyboard-1",
 }) do
     hl.device({
         name = name,

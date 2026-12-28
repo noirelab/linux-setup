@@ -70,9 +70,12 @@ hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(noctCall .. "panel-toggle se
 ---------------------------
 
 -- Audio
-local knobDevice = "compx-2.4g-wireless-receiver-consumer-control"
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true, device = { inclusive = false, list = { knobDevice } } })
+local knobDevices = {
+    "compx-2.4g-wireless-receiver-consumer-control", -- receptor 2.4G
+    "by-tech-gaming-keyboard-consumer-control",      -- cabo
+}
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
 -- No AULA F99 Pro, o giro do knob e Fn+F11/F12 enviam a mesma tecla pelo mesmo dispositivo; só a duração
 -- difere (medido: giro até 20 ms, dedo a partir de 50 ms). Soltou antes do corte: scroll. Segurou: volume.
 local knobCutoffMs, holdDelayMs, holdRepeatMs = 35, 400, 60
@@ -81,7 +84,7 @@ local function bindKnob(key, volumeCmd, wheelStep)
     local press = 0 -- muda a cada apertar/soltar e invalida os timers anteriores
     local isTap = false
     -- transparent: sem isso o Hyprland ignora o soltar quando outra tecla é apertada junto
-    local opts  = { inclusive = true, list = { knobDevice } }
+    local opts  = { inclusive = true, list = knobDevices }
     hl.bind(key, function()
         press = press + 1
         isTap = true
@@ -105,8 +108,8 @@ end
 bindKnob("XF86AudioRaiseVolume", "volume-up", 1)    -- horário sobe
 bindKnob("XF86AudioLowerVolume", "volume-down", -1) -- anti-horário desce
 -- O clique do knob do AULA F99 envia XF86AudioMute: nele vira play/pause, nos demais teclados segue mudo
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true, device = { inclusive = false, list = { knobDevice } } })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "media toggle"), { locked = true, device = { inclusive = true, list = { knobDevice } } })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true, device = { inclusive = false, list = knobDevices } })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "media toggle"), { locked = true, device = { inclusive = true, list = knobDevices } })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd(noctCall .. "mic-mute"),    { locked = true })
 
 -- Media
