@@ -102,7 +102,7 @@ eventos["Page.frameStoppedLoading"] = function(buf, d)
 end
 -- ponytail: link de nova aba abre aqui mesmo; login por popup que conversa com a página não funciona
 eventos["Page.windowOpen"] = function(buf, d)
-  if d.url:match("^https?://") then ir(buf, d.url) end
+  if d.userGesture and d.url:match("^https?://") then ir(buf, d.url) end
   vim.defer_fn(function()
     mandar("Target.getTargets", nil, nil, function(r)
       local nossos = {}
@@ -118,6 +118,10 @@ eventos["Page.windowOpen"] = function(buf, d)
 end
 -- alert, confirm e prompt travam a página até alguém responder
 eventos["Page.javascriptDialogOpening"] = function(buf, d)
+  -- Página em segundo plano não pode capturar o que você digita em outro lugar
+  if (d.type == "confirm" or d.type == "prompt") and vim.api.nvim_get_current_buf() ~= buf then
+    return pedir(buf, "Page.handleJavaScriptDialog", { accept = false })
+  end
   local aceito, texto = true, nil
   if d.type == "alert" then
     avisar("A página diz: " .. d.message)
@@ -125,7 +129,7 @@ eventos["Page.javascriptDialogOpening"] = function(buf, d)
     -- A pergunta vai no cabeçalho: a imagem cobriria a mensagem do confirm()
     escrever(buf, " A página pergunta: " .. d.message:gsub("%c", " "))
     vim.cmd.redraw()
-    aceito = vim.fn.confirm("", "&Ok\n&Cancelar") == 1
+    aceito = vim.fn.confirm("", "&Ok\n&Cancelar", 2) == 1
     cabecalho(buf)
   elseif d.type == "prompt" then
     texto = vim.fn.input({ prompt = d.message .. " ", default = d.defaultPrompt or "", cancelreturn = vim.NIL })
@@ -198,7 +202,7 @@ local function ligar()
     if vim.v.exiting ~= vim.NIL then return end
     for buf, p in pairs(paginas) do
       apagar(p)
-      p.sessao, p.alvo, p.chave = nil, nil, nil
+      p.sessao, p.alvo, p.chave, p.abrindo = nil, nil, nil, nil
       escrever(buf, " " .. p.url .. " · o Chromium fechou; r abre de novo")
     end
   end))
@@ -224,6 +228,7 @@ local function ligar()
     end
   end)
   mandar("Target.setDiscoverTargets", { discover = true })
+  mandar("Browser.setDownloadBehavior", { behavior = "deny" }) -- senão a página grava em ~/Downloads sozinha
   return true
 end
 
@@ -259,13 +264,15 @@ end
 
 local function abrir(buf)
   local p = paginas[buf]
+  if p.abrindo then return end -- r repetido criaria duas páginas para o mesmo buffer
   if not ligar() then return escrever(buf, "Não consegui abrir o Chromium. Ele está instalado?") end
-  p.carregando = true
+  p.carregando, p.abrindo = true, true
   cabecalho(buf)
   mandar("Target.createTarget", { url = "about:blank" }, nil, function(r)
     if paginas[buf] ~= p then return r.targetId and mandar("Target.closeTarget", { targetId = r.targetId }) end
     p.alvo = r.targetId
     mandar("Target.attachToTarget", { targetId = r.targetId, flatten = true }, nil, function(s)
+      p.abrindo = false
       if paginas[buf] ~= p or not s.sessionId then return end
       p.sessao = s.sessionId
       chrome.sessoes[p.sessao] = buf
@@ -392,7 +399,9 @@ local function mapear(buf)
       if texto and texto ~= "" then ir(buf, tela.endereco(texto)) end
     end)
   end)
-  map("n", { "gx" }, function() vim.ui.open(p.url) end)
+  map("n", { "gx" }, function()
+    if p.url:match("^https?://") or p.url:match("^file://") then vim.ui.open(p.url) end
+  end)
   map("n", { "y" }, function() copiar_selecao(buf) end)
   local function zoom(fator)
     return function()
@@ -432,7 +441,8 @@ end
 local colar = vim.paste
 vim.paste = function(linhas, fase)
   local buf = vim.api.nvim_get_current_buf()
-  if not paginas[buf] then return colar(linhas, fase) end
+  -- Na linha de comando (o, :Navegar) a colagem é do nvim
+  if not paginas[buf] or not vim.fn.mode():match("^[ni]") then return colar(linhas, fase) end
   pedir(buf, "Input.insertText", { text = table.concat(linhas, "\n") })
   return true
 end
@@ -517,7 +527,15 @@ function _G.ClaudeAbre(alvo)
   local arquivo = vim.fn.filereadable(alvo) == 1 and not alvo:lower():match("%.html?$")
   local buf = vim.fn.bufadd(arquivo and alvo or (tela.endereco(alvo):gsub("^(https?://[^/]+)/$", "%1")))
   vim.bo[buf].buflisted = true
-  if vim.fn.bufwinid(buf) == -1 then vim.api.nvim_win_set_buf(JanelaDeCodigo(), buf) end
+  if vim.fn.bufwinid(buf) == -1 then
+    local janela = JanelaDeCodigo()
+    -- Não troca o arquivo debaixo de você enquanto está digitando nele
+    if janela == vim.api.nvim_get_current_win() and vim.fn.mode():match("^[iR]") then
+      vim.api.nvim_open_win(buf, false, { split = "right" })
+    else
+      vim.api.nvim_win_set_buf(janela, buf)
+    end
+  end
   return 1
 end
 

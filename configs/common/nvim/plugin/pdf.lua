@@ -6,6 +6,18 @@ local ultimos = {} -- caminho -> estado ao fechar, para voltar na mesma página
 
 local tela = require("tela")
 
+-- Formato pelo conteúdo, só dos tipos comuns: sozinho, o magick entregaria um PostScript ou SVG
+-- disfarçado de .png ao Ghostscript ou ao rsvg
+local formatos = {
+  png = "png", jpeg = "jpeg", webp = "webp", gif = "gif", bmp = "bmp", ["x-ms-bmp"] = "bmp", tiff = "tiff",
+  avif = "avif", heic = "heic", heif = "heic", ["vnd.microsoft.icon"] = "ico", ["x-icon"] = "ico",
+}
+local function origem(caminho)
+  local tipo = vim.system({ "file", "--brief", "--mime-type", "--", caminho }, { text = true }):wait().stdout
+  local formato = formatos[vim.trim(tipo):match("^image/(.+)$")]
+  return formato and formato .. ":" .. caminho .. "[0]"
+end
+
 local function escrever(buf, texto)
   vim.bo[buf].modifiable = true
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(texto, "\n"))
@@ -48,7 +60,7 @@ local function desenhar(buf)
   if chave == pdf.chave then return end
   pdf.chave = chave
   local comando = pdf.imagem and {
-    "magick", "-limit", "memory", "1GiB", "-limit", "area", "256MP", pdf.caminho .. "[0]", "-auto-orient",
+    "magick", "-limit", "memory", "1GiB", "-limit", "area", "256MP", pdf.imagem, "-auto-orient",
     "-resize", pl .. "x" .. pa .. "!", "-crop", ("%dx%d+%d+%d"):format(w, h, pdf.x, pdf.y), "+repage", "png:-",
   } or {
     "pdftoppm", "-png", "-singlefile", "-cropbox", "-f", pdf.pagina, "-l", pdf.pagina,
@@ -102,6 +114,7 @@ vim.api.nvim_create_autocmd("BufReadCmd", {
   pattern = vim.iter({ "pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "avif", "heic", "tif", "tiff" })
     :map(function(e) return { "*." .. e, "*." .. e:upper() } end):flatten():totable(),
   callback = function(args)
+    if args.match:match("^%a[%w+.-]*://") then return end -- endereço terminado em .png é do navegador
     local buf = args.buf
     local caminho = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":p")
     local antigo = ultimos[caminho] -- o :e descarrega o buffer antes de chegar aqui
@@ -115,9 +128,10 @@ vim.api.nvim_create_autocmd("BufReadCmd", {
       callback = function() vim.notify("PDF e imagem são só leitura aqui", vim.log.levels.WARN) end,
     })
 
-    local imagem = not caminho:lower():match("%.pdf$")
+    local imagem = not caminho:lower():match("%.pdf$") and origem(caminho)
+    if imagem == nil then return escrever(buf, "O conteúdo não é de uma imagem conhecida.") end
     local r = vim.system(imagem
-      and { "magick", caminho .. "[0]", "-auto-orient", "-format", "Page 1 size: %w x %h", "info:" }
+      and { "magick", imagem, "-auto-orient", "-format", "Page 1 size: %w x %h", "info:" }
       or { "pdfinfo", "-f", "1", "-l", "-1", caminho }, { text = true }):wait()
     local tamanhos = {}
     for n, l, a in r.stdout:gmatch("Page%s+(%d+) size:%s+([%d.]+) x ([%d.]+)") do
