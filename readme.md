@@ -56,7 +56,7 @@ if the sink does not appear. It needs `bluetoothctl`, `wpctl`, and
 
 | OS | Desktop | Details |
 |---|---|---|
-| **CachyOS / Arch Linux** | Hyprland | Waybar, Rofi, Dunst, Hyprlock, Hypridle |
+| **CachyOS / Arch Linux** | Hyprland | Noctalia, Walker, Hyprlock |
 | **Linux Mint** | Cinnamon | Keyboard shortcuts, window opacity daemon |
 | **Ubuntu / Debian** | GNOME | Same tools as Mint, GNOME keybindings |
 
@@ -74,7 +74,7 @@ The installer walks you through each section with y/n prompts.
 | **Fish** | Modern shell with eza/bat/rg aliases, conda loaded on first `conda` call (not at startup), auto-ls |
 | **Bash** | 680+ line custom `.bashrc` — zoxide, eza, bat, rg, fzf, trash-cli, 80+ aliases, archive helpers, Docker clean, auto-startx |
 | **Prompt** | `fish-pure-prompt` (Starship removed) |
-| **Tmux** | Prefix `Ctrl-b`, `\|`/`-` splits, vi copy mode, mouse, 10k history |
+| **Tmux** | Mouse and 50k lines of history, default keys (prefix `Ctrl-b`) |
 | **Neovim** | Arch only. Kanagawa Dragon with the kitty palette, file tree, single top bar with tabs, PDF viewer, mouse selection copies, Claude Code panel with file following and line annotations. Shortcuts in [`docs/neovim.md`](docs/neovim.md) |
 | **Nerd Fonts** | FiraCode + JetBrains Mono (Arch via pacman, Debian downloaded manually) |
 | **Claude Code** | CLI installed via `curl`, then `~/.agents` rules (linked into Claude, Codex and Antigravity), active and parked skills, hooks, agents, commands and `settings.json` restored from the repo |
@@ -98,7 +98,7 @@ The installer walks you through each section with y/n prompts.
 | **Rofi** | App launcher with Catppuccin Mocha theme, JetBrains Mono font |
 | **Dunst** | Notification daemon |
 | **Hyprlock** | Lock screen with clock, blurred wallpaper, password input — NVIDIA-safe |
-| **Hypridle** | Dim (2.5min) → Lock (5min) → DPMS off (5.5min) |
+| **Idle** | Dim (2.5min) → Lock (5min) → screen off (5.5min), by Noctalia (`[idle]` in `noctalia/config.toml`); its Caffeine tile and playing videos hold it |
 | **Media** | PipeWire audio, grim+slurp screenshots, brightnessctl, playerctl |
 | **Computer use** | `cu` in `~/.local/bin` lets coding agents see and drive the desktop (screenshot, click, type, keys, workspaces) with grim, ydotool and hyprctl, since Claude Code's native computer use is macOS only. See [docs/computer-use.md](docs/computer-use.md) |
 
@@ -197,7 +197,7 @@ Neovim has its own sheet: [`docs/neovim-atalhos.pdf`](docs/neovim-atalhos.pdf).
 
 Defined in `configs/arch/hypr/config/binds.lua`. `noct` = `noctalia msg`.
 Workspaces are **per monitor** (`NUM_WPM = 3`). The primary monitor (workspaces 1 to 3)
-is `HDMI-A-1` on the desktop, with `DP-1` in portrait, and `DP-1` on the notebook.
+is `HDMI-A-1` on the desktop, with `DP-1` in portrait, and `eDP-1` (built-in screen) on the notebook, with `HDMI-A-1` as the second.
 
 **Apps**
 
@@ -296,7 +296,7 @@ Interactive installer. Detects your OS and offers each section:
    Pacman cache: weekly `paccache.timer` (Arch)
 8. Desktop config (Hyprland+Noctalia+Rofi+Dunst or GNOME/Cinnamon shortcuts)
 9. systemd user units (Arch only)
-10. Hyprlock + Hypridle (Arch only)
+10. Hyprlock (Arch only)
 11. .bashrc
 
 ### `save_profile.sh`

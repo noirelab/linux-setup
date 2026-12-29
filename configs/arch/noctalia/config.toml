@@ -438,3 +438,25 @@ right = "panel-toggle noirelab/hub:home power"
 
 [shell.mpris]
 blacklist = ["firefox"]
+
+# Inatividade: escurece, bloqueia e apaga a tela. Cafeína e vídeo em reprodução impedem.
+[idle]
+behavior_order = ["dim", "lock", "screen-off"]
+
+    # -c backlight: sem tela com brilho (desktop) o comando falha em vez de mexer num LED
+    [idle.behavior.dim]
+    enabled = true
+    action = "command"
+    timeout = 150.0
+    command = "brightnessctl -c backlight -s set 10"
+    resume_command = "brightnessctl -c backlight -r"
+
+    [idle.behavior.lock]
+    enabled = true
+    action = "lock"
+    timeout = 300.0
+
+    [idle.behavior.screen-off]
+    enabled = true
+    action = "screen_off"
+    timeout = 330.0

@@ -119,7 +119,7 @@ if confirm "Update System & Install Build Tools?"; then
     if [ "$DISTRO" == "arch" ]; then
         sudo pacman -Syu --noconfirm
         sudo pacman -S --needed --noconfirm base-devel git wget curl rsync
-        sudo pacman -S --needed --noconfirm grim slurp wl-clipboard tesseract tesseract-data-por brightnessctl playerctl
+        sudo pacman -S --needed --noconfirm grim slurp satty wl-clipboard tesseract tesseract-data-por brightnessctl playerctl
     else
         sudo apt update && sudo apt upgrade -y
         sudo apt install -y curl wget git build-essential
@@ -511,7 +511,7 @@ if [ "$DISTRO" == "arch" ]; then
         echo -e "${GREEN}[+] Copying Arch Configs...${NC}"
 
         # Install Hyprland Basics if missing
-        sudo pacman -S --noconfirm hyprland rofi dunst polkit-kde-agent hyprlock hypridle hyprpicker socat
+        sudo pacman -S --noconfirm hyprland rofi dunst polkit-kde-agent hyprlock hyprpicker socat
         sudo pacman -S --noconfirm pipewire pipewire-pulse pipewire-alsa wireplumber nvtop btop wl-clipboard ydotool
 
         # Noctalia is the current bar/shell (Waybar is kept only as a fallback)
@@ -719,11 +719,11 @@ fi
 
 
 install_hyprlock() {
-    echo ":: Setting up Lock Screen (Hyprlock & Hypridle)..."
+    echo ":: Setting up Lock Screen (Hyprlock)..."
 
     # 1. Install Packages (Arch only)
     if [ "$DISTRO" == "arch" ]; then
-        sudo pacman -S --noconfirm hyprlock hypridle
+        sudo pacman -S --noconfirm hyprlock
     fi
 
     # 2. Ensure Wallpaper is in the right place for the User
@@ -743,36 +743,8 @@ install_hyprlock() {
     # 3. Skip hyprlock.conf generation - using custom config from repo
     echo ":: Using custom hyprlock.conf from repo (already copied)"
 
-    # 4. Write hypridle.conf (Triggers)
-    echo ":: Generating ~/.config/hypr/hypridle.conf..."
-    cat > "$HOME/.config/hypr/hypridle.conf" <<EOF
-general {
-    lock_cmd = pidof hyprlock || hyprlock
-    before_sleep_cmd = pidof hyprlock || hyprlock
-    after_sleep_cmd = hyprctl dispatch dpms on
-    ignore_dbus_inhibit = false
-}
-
-listener {
-    timeout = 120
-    on-timeout = brightnessctl -s set 10
-    on-resume = brightnessctl -r
-}
-
-listener {
-    timeout = 300
-    on-timeout = pidof hyprlock || hyprlock
-}
-
-listener {
-    timeout = 330
-    on-timeout = hyprctl dispatch dpms off
-    on-resume = hyprctl dispatch dpms on
-}
-EOF
-
-    # 5. Hypridle is already in autostart via hyprland.conf + exec.conf
-    echo ":: Hypridle & Hyprlock setup complete."
+    # Idle (dim, lock, screen off) is handled by Noctalia: [idle] in noctalia/config.toml
+    echo ":: Hyprlock setup complete."
 }
 
 # --- 6. DOTFILES (Bashrc) ---
@@ -821,7 +793,7 @@ fi
 
 # --- 8. HYPRLOCK (Arch Only) ---
 if [ "$DISTRO" == "arch" ]; then
-    if confirm "Install Hyprlock & Hypridle?"; then
+    if confirm "Install Hyprlock?"; then
         install_hyprlock
     fi
 fi
