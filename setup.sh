@@ -743,7 +743,7 @@ install_hyprlock() {
     # 3. Skip hyprlock.conf generation - using custom config from repo
     echo ":: Using custom hyprlock.conf from repo (already copied)"
 
-    # Idle (dim, lock, screen off) is handled by Noctalia: [idle] in noctalia/config.toml
+    # Idle (dim, lock, screen off) is handled by Noctalia: [idle] in the notebook machine.toml
     echo ":: Hyprlock setup complete."
 }
 

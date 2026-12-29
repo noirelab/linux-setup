@@ -140,7 +140,9 @@ local function ir_para_aba(buf)
     return
   end
   if janela == -1 then
-    janela = janela_de_codigo()
+    local atual = vim.api.nvim_get_current_win()
+    local no_codigo = vim.bo.buftype == "" and vim.api.nvim_win_get_config(atual).relative == ""
+    janela = no_codigo and atual or janela_de_codigo()
     vim.api.nvim_win_set_buf(janela, buf)
   end
   vim.api.nvim_set_current_win(janela)
@@ -170,7 +172,12 @@ end
 local branch = ""
 vim.api.nvim_create_autocmd({ "VimEnter", "DirChanged", "FocusGained", "BufEnter" }, {
   callback = function()
-    vim.system({ "git", "branch", "--show-current" }, { text = true, cwd = vim.fn.getcwd() }, vim.schedule_wrap(function(r)
+    local pasta = vim.fn.getcwd()
+    if vim.fn.isdirectory(pasta) == 0 then -- pasta apagada com o nvim aberto (ex.: worktree)
+      branch = ""
+      return
+    end
+    vim.system({ "git", "branch", "--show-current" }, { text = true, cwd = pasta }, vim.schedule_wrap(function(r)
       branch = r.code == 0 and vim.trim(r.stdout) or ""
       vim.cmd.redrawtabline()
     end))

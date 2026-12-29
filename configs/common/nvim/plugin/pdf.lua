@@ -90,7 +90,7 @@ end
 local function ir(buf, pagina, y)
   local pdf = pdfs[buf]
   pagina = math.max(1, math.min(pagina, pdf.paginas))
-  if pagina ~= pdf.pagina then pdf.pagina, pdf.y = pagina, y or 0 end
+  pdf.pagina, pdf.y = pagina, y or 0
   desenhar(buf)
 end
 
@@ -98,8 +98,12 @@ local function rolar(buf, sentido)
   local pdf = pdfs[buf]
   if not pdf.passo then return end
   local y = pdf.y + sentido * pdf.passo * vim.v.count1
-  if sentido > 0 and pdf.y >= pdf.max_y then return ir(buf, pdf.pagina + 1) end
-  if sentido < 0 and pdf.y <= 0 then return ir(buf, pdf.pagina - 1, math.huge) end
+  if sentido > 0 and pdf.y >= pdf.max_y then
+    return pdf.pagina < pdf.paginas and ir(buf, pdf.pagina + 1)
+  end
+  if sentido < 0 and pdf.y <= 0 then
+    return pdf.pagina > 1 and ir(buf, pdf.pagina - 1, math.huge)
+  end
   pdf.y = y
   desenhar(buf)
 end
@@ -149,12 +153,20 @@ vim.api.nvim_create_autocmd("BufReadCmd", {
     escrever(buf, " carregando…")
 
     local function map(teclas, f)
-      for _, tecla in ipairs(teclas) do vim.keymap.set("n", tecla, f, { buffer = buf, nowait = true }) end
+      for _, tecla in ipairs(teclas) do vim.keymap.set("n", tecla, function()
+        -- Sem PDF carregado (releitura falhou) ou sem página desenhada, não há o que mover
+        if pdfs[buf] and pdfs[buf].passo then f() end
+      end, { buffer = buf, nowait = true }) end
+    end
+    local function virar(sentido)
+      local pdf = pdfs[buf]
+      local pagina = math.max(1, math.min(pdf.pagina + sentido * vim.v.count1, pdf.paginas))
+      if pagina ~= pdf.pagina then ir(buf, pagina) end
     end
     map({ "j", "<Down>", "<ScrollWheelDown>" }, function() rolar(buf, 1) end)
     map({ "k", "<Up>", "<ScrollWheelUp>" }, function() rolar(buf, -1) end)
-    map({ "J", "<PageDown>" }, function() ir(buf, pdfs[buf].pagina + vim.v.count1) end)
-    map({ "K", "<PageUp>" }, function() ir(buf, pdfs[buf].pagina - vim.v.count1) end)
+    map({ "J", "<PageDown>" }, function() virar(1) end)
+    map({ "K", "<PageUp>" }, function() virar(-1) end)
     map({ "gg" }, function() ir(buf, vim.v.count1) end)
     map({ "G" }, function() ir(buf, vim.v.count > 0 and vim.v.count or pdfs[buf].paginas) end)
     map({ "+" }, function() zoom(buf, 1.25) end)

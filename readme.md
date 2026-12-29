@@ -98,7 +98,7 @@ The installer walks you through each section with y/n prompts.
 | **Rofi** | App launcher with Catppuccin Mocha theme, JetBrains Mono font |
 | **Dunst** | Notification daemon |
 | **Hyprlock** | Lock screen with clock, blurred wallpaper, password input — NVIDIA-safe |
-| **Idle** | Dim (2.5min) → Lock (5min) → screen off (5.5min), by Noctalia (`[idle]` in `noctalia/config.toml`); its Caffeine tile and playing videos hold it |
+| **Idle** | Notebook only (it would cut the desktop's Sunshine stream): dim (2.5min) → lock (5min) → screen off (5.5min), by Noctalia (`[idle]` in the notebook's `machine.toml`); its Caffeine tile and playing videos hold it |
 | **Media** | PipeWire audio, grim+slurp screenshots, brightnessctl, playerctl |
 | **Computer use** | `cu` in `~/.local/bin` lets coding agents see and drive the desktop (screenshot, click, type, keys, workspaces) with grim, ydotool and hyprctl, since Claude Code's native computer use is macOS only. See [docs/computer-use.md](docs/computer-use.md) |
 

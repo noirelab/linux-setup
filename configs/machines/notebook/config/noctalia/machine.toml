@@ -19,3 +19,25 @@ max_length = 195
 
 [widget.active_window]
 max_length = 140
+
+# Inatividade: escurece, bloqueia e apaga a tela. Cafeína e vídeo em reprodução impedem.
+# Só no notebook: no desktop, bloquear ou apagar a tela cortaria o stream do Sunshine.
+[idle]
+behavior_order = ["dim", "lock", "screen-off"]
+
+    [idle.behavior.dim]
+    enabled = true
+    action = "command"
+    timeout = 150.0
+    command = "brightnessctl -c backlight -s set 10%"
+    resume_command = "brightnessctl -c backlight -r"
+
+    [idle.behavior.lock]
+    enabled = true
+    action = "lock"
+    timeout = 300.0
+
+    [idle.behavior.screen-off]
+    enabled = true
+    action = "screen_off"
+    timeout = 330.0
