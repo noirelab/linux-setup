@@ -119,7 +119,7 @@ if confirm "Update System & Install Build Tools?"; then
     if [ "$DISTRO" == "arch" ]; then
         sudo pacman -Syu --noconfirm
         sudo pacman -S --needed --noconfirm base-devel git wget curl rsync
-        sudo pacman -S --needed --noconfirm grim slurp satty wl-clipboard tesseract tesseract-data-por brightnessctl playerctl
+        sudo pacman -S --needed --noconfirm grim slurp wl-clipboard tesseract tesseract-data-por brightnessctl playerctl
     else
         sudo apt update && sudo apt upgrade -y
         sudo apt install -y curl wget git build-essential

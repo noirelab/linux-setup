@@ -153,7 +153,6 @@ APP_GLYPH_MAP: list[tuple[str, str]] = [
     ("steam", "device-gamepad-2"),
     ("obsidian", "notes"),
     ("screenshot", "camera"),
-    ("satty", "camera"),
     ("bluetooth", "bluetooth"),
     ("network", "wifi"),
     ("nm-applet", "wifi"),

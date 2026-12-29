@@ -55,7 +55,6 @@ padding = 12
 widget_spacing = 14
 [shell]
 corner_radius_scale = 1.6
-clipboard_image_action_command = "satty -f -"
 launch_apps_as_systemd_services = true
 polkit_agent = true
 settings_show_advanced = true
@@ -72,12 +71,6 @@ card_borders = false
     control_center_placement = "floating"
     [shell.shadow]
     alpha = 0.35
-
-    [shell.screenshot]
-    copy_to_clipboard = false
-    pipe_command = "satty -f -"
-    pipe_to_command = true
-    save_to_file = false
 
     [[shell.session.actions]]
     action = "lock"

@@ -133,8 +133,7 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("sh -c 'if powerprofilesctl g
 hl.bind(mainMod .. " + P",         hl.dsp.exec_cmd("hyprpicker -a"))
 hl.bind("Print",                   hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh shoot"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh shoot"))
-hl.bind("CONTROL + Print",         hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh choose"))
-hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd(noctCall .. "screenshot-fullscreen"))
+hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd("/home/noirelab/.local/bin/screenshot.sh full"))
 
 -- Theming and Wallpaper
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wallpaper"))
