@@ -1,29 +1,10 @@
--- PDF dentro do nvim: o pdftoppm (poppler) desenha a página e o vim.ui.img mostra no kitty.
+-- PDF e imagem dentro do nvim: o pdftoppm (poppler) ou o magick desenha e o vim.ui.img mostra
+-- no kitty. Para o resto do código, uma imagem é um PDF de uma página.
 -- j/k rolam, J/K (ou PageDown/PageUp) trocam de página, 12G vai para a página 12, +/-/= zoom.
 local pdfs = {} -- buf -> { caminho, paginas, pagina, zoom, x, y, img, chave }
 local ultimos = {} -- caminho -> estado ao fechar, para voltar na mesma página
 
--- Tamanho da célula em pixels, perguntado ao terminal onde a interface do nvim roda
-local ffi = require("ffi")
-pcall(ffi.cdef, [[
-  struct pdf_winsize { unsigned short linhas, colunas, largura, altura; };
-  int ioctl(int fd, unsigned long pedido, ...);
-]])
-local function celula()
-  for _, ui in ipairs(vim.api.nvim_list_uis()) do
-    local cliente = vim.api.nvim_get_chan_info(ui.chan).client or {}
-    local pid = (cliente.attributes or {}).pid or vim.uv.os_getppid()
-    local fd = vim.uv.fs_open("/proc/" .. pid .. "/fd/1", "r", 0)
-    if fd then
-      local t = ffi.new("struct pdf_winsize")
-      local ok = ffi.C.ioctl(fd, 0x5413, t) == 0 -- TIOCGWINSZ
-      vim.uv.fs_close(fd)
-      if ok and t.largura > 0 and t.colunas > 0 then
-        return t.largura / t.colunas, t.altura / t.linhas
-      end
-    end
-  end
-end
+local tela = require("tela")
 
 local function escrever(buf, texto)
   vim.bo[buf].modifiable = true
@@ -40,13 +21,9 @@ end
 local function desenhar(buf)
   local pdf = pdfs[buf]
   if not pdf then return end
-  -- ponytail: uma imagem por PDF; o mesmo arquivo em duas divisões aparece só na primeira
-  local janela
-  for _, j in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-    if vim.api.nvim_win_get_buf(j) == buf then janela = j break end
-  end
+  local janela = tela.janela(buf)
   if not janela then return apagar(pdf) end
-  local lc, ac = celula()
+  local lc, ac = tela.celula()
   if not lc then return escrever(buf, "Este terminal não informa o tamanho em pixels; abra no kitty.") end
 
   local info = vim.fn.getwininfo(janela)[1]
@@ -54,8 +31,8 @@ local function desenhar(buf)
   if colunas < 2 or linhas < 2 then return apagar(pdf) end
   local vl, va = math.floor(colunas * lc), math.floor(linhas * ac)
   local tam = pdf.tamanhos[pdf.pagina]
-  local escala = math.min(vl / tam[1], va / tam[2]) * pdf.zoom
-  local pl, pa = math.floor(tam[1] * escala), math.floor(tam[2] * escala)
+  local escala = math.min(vl / tam[1], va / tam[2], pdf.imagem and 1 or math.huge) * pdf.zoom -- ícone não estica
+  local pl, pa = math.max(1, math.floor(tam[1] * escala)), math.max(1, math.floor(tam[2] * escala))
   local w, h = math.min(vl, pl), math.min(va, pa)
   pdf.passo, pdf.max_y = math.floor(va / 5), pa - h
   pdf.x = math.max(0, math.min(pdf.x, pl - w))
@@ -70,17 +47,22 @@ local function desenhar(buf)
   local chave = vim.inspect({ opcoes, pdf.pagina, pl, pa, pdf.x, pdf.y })
   if chave == pdf.chave then return end
   pdf.chave = chave
-  vim.system({
+  local comando = pdf.imagem and {
+    "magick", "-limit", "memory", "1GiB", "-limit", "area", "256MP", pdf.caminho .. "[0]", "-auto-orient",
+    "-resize", pl .. "x" .. pa .. "!", "-crop", ("%dx%d+%d+%d"):format(w, h, pdf.x, pdf.y), "+repage", "png:-",
+  } or {
     "pdftoppm", "-png", "-singlefile", "-cropbox", "-f", pdf.pagina, "-l", pdf.pagina,
     "-scale-to-x", pl, "-scale-to-y", pa, "-x", pdf.x, "-y", pdf.y, "-W", w, "-H", h, pdf.caminho,
-  }, {}, vim.schedule_wrap(function(r)
+  }
+  vim.system(comando, {}, vim.schedule_wrap(function(r)
     -- Chegou atrasada: já pediram outra página, ou o buffer fechou
     if pdfs[buf] ~= pdf or pdf.chave ~= chave then return end
     if r.code ~= 0 or r.stdout == "" then
       apagar(pdf)
       return escrever(buf, "Falha ao desenhar a página:\n" .. r.stderr)
     end
-    escrever(buf, (" página %d de %d · %d%%"):format(pdf.pagina, pdf.paginas, pdf.zoom * 100))
+    escrever(buf, pdf.imagem and (" %d x %d · %d%%"):format(tam[1], tam[2], escala * 100)
+      or (" página %d de %d · %d%%"):format(pdf.pagina, pdf.paginas, pdf.zoom * 100))
     local antiga = pdf.img
     pdf.img = vim.ui.img.set(r.stdout, opcoes)
     if antiga then vim.ui.img.del(antiga) end
@@ -117,22 +99,26 @@ end
 local grupo = vim.api.nvim_create_augroup("pdf", {})
 vim.api.nvim_create_autocmd("BufReadCmd", {
   group = grupo,
-  pattern = { "*.pdf", "*.PDF" },
+  pattern = vim.iter({ "pdf", "png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "avif", "heic", "tif", "tiff" })
+    :map(function(e) return { "*." .. e, "*." .. e:upper() } end):flatten():totable(),
   callback = function(args)
     local buf = args.buf
     local caminho = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":p")
     local antigo = ultimos[caminho] -- o :e descarrega o buffer antes de chegar aqui
     vim.bo[buf].swapfile = false
     vim.bo[buf].undolevels = -1
-    -- O buffer não contém o PDF: salvar por cima destruiria o arquivo
+    -- O buffer não contém o arquivo: salvar por cima destruiria o arquivo
     vim.api.nvim_clear_autocmds({ group = grupo, buffer = buf })
     vim.api.nvim_create_autocmd({ "BufWriteCmd", "FileWriteCmd" }, {
       group = grupo,
       buffer = buf,
-      callback = function() vim.notify("PDF é só leitura aqui", vim.log.levels.WARN) end,
+      callback = function() vim.notify("PDF e imagem são só leitura aqui", vim.log.levels.WARN) end,
     })
 
-    local r = vim.system({ "pdfinfo", "-f", "1", "-l", "-1", caminho }, { text = true }):wait()
+    local imagem = not caminho:lower():match("%.pdf$")
+    local r = vim.system(imagem
+      and { "magick", caminho .. "[0]", "-auto-orient", "-format", "Page 1 size: %w x %h", "info:" }
+      or { "pdfinfo", "-f", "1", "-l", "-1", caminho }, { text = true }):wait()
     local tamanhos = {}
     for n, l, a in r.stdout:gmatch("Page%s+(%d+) size:%s+([%d.]+) x ([%d.]+)") do
       tamanhos[tonumber(n)] = { tonumber(l), tonumber(a) }
@@ -142,11 +128,11 @@ vim.api.nvim_create_autocmd("BufReadCmd", {
       if t and tonumber(giro) % 180 == 90 then t[1], t[2] = t[2], t[1] end
     end
     if #tamanhos == 0 then
-      return escrever(buf, "Não consegui ler este PDF:\n" .. r.stderr)
+      return escrever(buf, "Não consegui ler este arquivo:\n" .. r.stderr)
     end
     -- Reabrir ou reler (:e) mantém a página
     pdfs[buf] = {
-      caminho = caminho, tamanhos = tamanhos, paginas = #tamanhos,
+      caminho = caminho, imagem = imagem, tamanhos = tamanhos, paginas = #tamanhos,
       pagina = math.min(antigo and antigo.pagina or 1, #tamanhos),
       zoom = antigo and antigo.zoom or 1, x = 0, y = antigo and antigo.y or 0,
     }
@@ -187,11 +173,7 @@ vim.api.nvim_create_autocmd({ "BufWinEnter", "BufWinLeave", "WinEnter", "WinClos
       for buf, pdf in pairs(pdfs) do
         -- O terminal limpa a tela nestes casos, então redesenha mesmo sem mudança
         if args.event == "VimResized" or args.event == "VimResume" then pdf.chave = nil end
-        for _, janela in ipairs(vim.fn.win_findbuf(buf)) do
-          for opcao, valor in pairs({ number = false, relativenumber = false, cursorline = false, signcolumn = "no", list = false, fillchars = "eob: " }) do
-            vim.api.nvim_set_option_value(opcao, valor, { scope = "local", win = janela })
-          end
-        end
+        tela.limpar(buf)
         desenhar(buf)
       end
     end)

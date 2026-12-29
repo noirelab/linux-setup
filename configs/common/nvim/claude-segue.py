@@ -19,7 +19,10 @@ if not caminho:
 
 # Arquivos internos do agent (memória, settings, rascunhos) não puxam a tela
 internos = [os.path.expanduser(p) for p in ("~/.claude/", "~/.agents/")] + ["/tmp/"]
-if os.path.abspath(caminho).startswith(tuple(internos)):
+# Exceção: planos são escritos para o usuário revisar
+planos = os.path.expanduser("~/.claude/plans/")
+absoluto = os.path.abspath(caminho)
+if absoluto.startswith(tuple(internos)) and not absoluto.startswith(planos):
     sys.exit(0)
 
 trecho = entrada.get("new_string") or ""

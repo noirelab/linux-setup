@@ -149,6 +149,10 @@ local function ir_para_aba(buf)
   if vim.bo[buf].buftype == "terminal" then vim.cmd("startinsert") end
 end
 
+-- Usadas pelo plugin/navegador.lua
+_G.IrParaAba = ir_para_aba
+_G.JanelaDeCodigo = janela_de_codigo
+
 local function abas()
   return vim.tbl_map(function(aba) return aba.id end, require("bufferline").get_elements().elements)
 end
@@ -327,7 +331,7 @@ vim.uv.new_timer():start(1000, 1000, vim.schedule_wrap(function()
   end
 end))
 
--- Chamada pelo hook claude-segue.py: mostra no painel de código o arquivo editado,
+-- Usada pelo ClaudeMarca (e pelo hook claude-segue.py, desligado): mostra no painel de código o arquivo editado,
 -- sem tirar o cursor de onde você está
 function _G.ClaudeSegue(caminho, trecho)
   local atual = vim.api.nvim_get_current_win()
