@@ -35,8 +35,7 @@ Se o projeto já tem outra escolha, seguir o projeto.
 
 ## Design: processo
 
-Auditoria automática (impeccable ou outra) é a última checagem, não a
-direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
+Checagem técnica vem por último e não escolhe a direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
 
 1. **Contexto.** Quem usa, em que tela, com que frequência, em que
    dispositivo. Ferramenta diária pede densidade, velocidade e teclado;
@@ -54,6 +53,32 @@ direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
    extremos: nome de 60 caracteres, valor de 7 dígitos, lista vazia, lista
    com 500 itens. Lorem ipsum esconde os problemas de layout.
 6. **Construir, verificar no navegador, auditar** (seção Verificação).
+
+## Landing e marketing
+
+Só para página que apresenta ou vende. App, ERP e painel seguem densos e sem
+animação.
+
+1. **Ideia em texto antes do desenho.** Três ideias curtas, com o ponto fraco
+   de cada uma. Uma delas é sempre a direta: sem metáfora, mostrando o produto.
+   Só desenhar a que o usuário escolher; resposta parcial não é aprovação.
+2. **Produto real como protagonista.** A rolagem conta o uso do começo ao fim,
+   com telas, textos e dados do projeto. Se o produto é físico, a matéria dele
+   faz esse papel. Tela de produto é refeita em HTML, nunca captura cortada.
+3. **Teste do assunto.** Tirando texto e logo, alguém do ramo reconhece do que
+   se trata? Se não, a direção volta.
+4. **Uma coisa por vez.** Um protagonista por cena e texto em espaço próprio,
+   nunca sobre imagem movimentada.
+5. **Técnica depois da ideia.** 3D e shader só quando a ideia depende de
+   matéria, luz ou volume. Se ela continua de pé sem 3D, usar HTML e CSS.
+6. **Avaliar em movimento.** Protótipo com entrada, rolagem, uma transição forte
+   e resposta ao mouse. Quadro parado não mostra ritmo.
+7. **Não repetir.** Nem o visual do projeto anterior, nem o que o usuário já
+   recusou. O que se repete é o raciocínio.
+
+Antes de mandar o link: capturar no tamanho real da janela do usuário e no
+navegador dele, além de celular e tela cheia, e ver o primeiro instante do
+carregamento (nada desmontado na tela).
 
 ## Tipografia
 
@@ -138,9 +163,10 @@ direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
 - Telas de sistema (app, ERP, dashboard, painel): nenhuma transição nem
   animação; mudança de estado instantânea. Remover as classes de animação
   que o shadcn/Radix trazem.
-- Landing e marketing: um momento de destaque por página (hero ou fundo
-  interativo). CSS primeiro, depois `motion`; GSAP + ScrollTrigger para
-  storytelling de scroll, Lenis para smooth scroll.
+- Landing e marketing: uma sequência contínua com um protagonista, não
+  efeitos soltos por seção (ver Landing e marketing). CSS primeiro, depois
+  `motion`; GSAP + ScrollTrigger para storytelling de scroll, Lenis para
+  smooth scroll.
 - Animar só `transform` e `opacity`; nunca `transition: all`, listar as
   propriedades. Microinteração de 150 a 300ms, interrompível, com
   `transform-origin` correto.
@@ -184,6 +210,15 @@ direção. Se o resultado parece genérico, a falha está nos passos 1 a 4.
 4. Console sem erro nem warning de hydration.
 5. Lighthouse no fluxo principal (performance, acessibilidade, boas
    práticas) e throttling de CPU/rede uma vez.
-6. Auditoria com a skill `impeccable`; aplicar o que melhora, ignorar o que
-   contradiz a direção do passo 3.
+6. Acabamento, no código e na tela:
+   - nenhuma cor, raio ou sombra solta fora dos tokens;
+   - seleção de texto, cursor de digitação, barra de rolagem e anel de foco
+     nas cores do projeto, não no padrão do navegador;
+   - slider, arrasto e faixa rolável funcionam no toque, sem travar a rolagem
+     da página (`touch-action`);
+   - `will-change` só no que está animando; desfoque grande ou em tela cheia
+     só se continuar fluido na máquina do usuário;
+   - conteúdo visível mesmo se o script falhar;
+   - sem cards aninhados, borda lateral colorida, rótulo pequeno acima de
+     todo título nem seção numerada sem ordem real.
 7. Entregar com os screenshots.
