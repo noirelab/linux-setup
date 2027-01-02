@@ -139,7 +139,8 @@ hl.bind(mainMod .. " + Print",     hl.dsp.exec_cmd("/home/noirelab/.local/bin/sc
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wallpaper"))
 
 -- Clipboard
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(noctCall .. "panel-toggle clipboard"))
+-- No notebook abre no notch; sem ele (desktop ou serviço parado), no painel do noctalia
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("sh -c '" .. os.getenv("HOME") .. "/notch/target/release/notch copias 2>/dev/null || " .. noctCall .. "panel-toggle clipboard'"))
 
 -- Notifications
 -- No notebook abre no notch; sem ele (desktop ou serviço parado), no painel do noctalia
