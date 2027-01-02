@@ -74,6 +74,7 @@ end
 local function setPermanentError(msg)
   backoffSec = 0
   noctalia.state.set(STATE_KEY, { error = msg, updatedAtSec = os.time() })
+  noctalia.writeFile("~/.cache/claude-usage.json", "{}") -- o notch esconde o uso em vez de mostrar um valor velho
   schedule()
 end
 
