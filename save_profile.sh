@@ -112,7 +112,8 @@ echo "    - settings.json, hooks, agents, commands saved."
 # Skills: gstack and seo are huge upstream installs restored by their own
 # installers (see external-skills.json), not vendored.
 # synced/ is managed by Claude Code and is named after account ids: never saved.
-sync ~/.claude/skills "$CLAUDE_DST/skills" --exclude=gstack/ --exclude=seo/ --exclude=synced/
+# web-standards lives in its own private repo and this one is public: never saved.
+sync ~/.claude/skills "$CLAUDE_DST/skills" --exclude=gstack/ --exclude=seo/ --exclude=synced/ --exclude=/web-standards/
 echo "    - Claude skills saved ($(ls "$CLAUDE_DST/skills" 2>/dev/null | wc -l) skills, gstack/seo excluded)."
 # Parked skills: kept out of ~/.claude/skills so they don't cost context every
 # turn. Move one back to ~/.claude/skills to use it. Dangling links are skipped.

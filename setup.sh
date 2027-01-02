@@ -370,6 +370,16 @@ EOF
         echo "    - Telegram /tg skill ready (plugin enabled only in the claude-tg session)."
     fi
 
+    # web-standards lives in its own private repo. Cloned before the links below.
+    if [ ! -e ~/.claude/skills/web-standards ]; then
+        if command -v gh &> /dev/null && gh auth status &> /dev/null \
+            && gh repo clone noirelab/web-standards ~/.claude/skills/web-standards -- -q; then
+            echo "    - web-standards skill cloned."
+        else
+            echo -e "${YELLOW}    ! web-standards not installed (private repo): run gh auth login and then this setup again.${NC}"
+        fi
+    fi
+
     # Antigravity (agy) & shared skills: AGENTS.md is linked above; skills are
     # linked one by one from ~/.claude/skills (same SKILL.md format; synced/
     # and the gstack router are Claude-only); subagents are the reviewers
