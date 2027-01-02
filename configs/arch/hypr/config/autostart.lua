@@ -10,6 +10,8 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start opendeck.service'")
     -- elephant feeds walker (SUPER+Space); graphical-session.target never activates here
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start elephant.service'")
+    -- walker residente: sem ele cada SUPER+Space abre o GTK do zero
+    hl.exec_cmd("walker --gapplication-service")
     -- easyeffects: RNNoise on the headset mic (preset voz-limpa), hidden service mode
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start easyeffects.service'")
     -- nava-notifyd: daemon proprio de notificacoes (GTK4 + layer-shell); com o notch, quem recebe e ele

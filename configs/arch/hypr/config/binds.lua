@@ -94,7 +94,8 @@ end
 -- No notebook abrem no notch; sem ele (desktop ou serviço parado), no painel do noctalia
 hl.bind(mainMod .. " + X",          hl.dsp.exec_cmd("sh -c '" .. notch .. "tela inicio 2>/dev/null || " .. noctCall .. "panel-toggle control-center'"))
 hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd("sh -c '" .. notch .. "tela energia 2>/dev/null || " .. noctCall .. "panel-toggle session'"))
-hl.bind(mainMod .. " + Space",      hl.dsp.exec_cmd("walker"))
+-- No notebook abre no notch; sem ele (desktop ou serviço parado), no walker
+hl.bind(mainMod .. " + Space",      hl.dsp.exec_cmd("sh -c '" .. os.getenv("HOME") .. "/notch/target/release/notch lancador 2>/dev/null || walker'"))
 hl.bind(mainMod .. " + period",     hl.dsp.exec_cmd(noctCall .. "panel-toggle launcher /emo"))
 hl.bind(mainMod .. " + L",          hl.dsp.exec_cmd(noctCall .. "session lock"))
 
