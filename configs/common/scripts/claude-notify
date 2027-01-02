@@ -5,14 +5,9 @@ command -v jq &>/dev/null || exit 0
 ev=$(jq -r '.hook_event_name // ""' <<<"$in")
 dir=$(jq -r '.cwd // ""' <<<"$in")
 if [ "$ev" = Stop ]; then
-  # No notebook quem mostra é o notch (~/notch); o nava-notifyd toca o som e guarda no histórico.
-  # Sem o notch ou em não perturbe, notificação comum.
-  args=()
-  if [ "$(jq -r .dnd ~/.local/state/nava-notify/state.json 2>/dev/null)" != true ] &&
-    timeout 2 ~/notch/target/release/notch agente "Claude finished" "${dir##*/}" ${KITTY_PID:+"$KITTY_PID"} &>/dev/null; then
-    args=(-h boolean:x-nava-sem-toast:true)
-  fi
-  notify-send -a claude "${args[@]}" "Claude Code" "Resposta pronta em ${dir##*/}" &>/dev/null &
+  # No notebook o notch (~/notch) cuida de tudo: mostra, toca o som, guarda no histórico e respeita o silêncio.
+  timeout 2 ~/notch/target/release/notch agente "Claude finished" "${dir##*/}" ${KITTY_PID:+"$KITTY_PID"} &>/dev/null ||
+    notify-send -a claude "Claude Code" "Resposta pronta em ${dir##*/}" &>/dev/null &
 else
   notify-send -a claude "Claude Code" "$(jq -r '.message // "Aguardando sua aprovação"' <<<"$in")" &>/dev/null &
 fi

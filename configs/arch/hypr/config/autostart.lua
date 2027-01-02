@@ -12,8 +12,10 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start elephant.service'")
     -- easyeffects: RNNoise on the headset mic (preset voz-limpa), hidden service mode
     hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start easyeffects.service'")
-    -- nava-notifyd: daemon proprio de notificacoes (GTK4 + layer-shell)
-    hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start nava-notifyd.service'")
+    -- nava-notifyd: daemon proprio de notificacoes (GTK4 + layer-shell); com o notch, quem recebe e ele
+    if not MACHINE.notch then
+        hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user start nava-notifyd.service'")
+    end
     -- spotify opens on special:minimized (window rule), toggle with SUPER+N
     hl.exec_cmd("spotify")
     hl.exec_cmd("systemctl --user start awww-daemon.service")
