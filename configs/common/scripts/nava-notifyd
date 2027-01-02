@@ -1009,7 +1009,9 @@ class NavaNotifyDaemon:
         if not self.dnd or urgency == 2:
             self._play_sound(hints, urgency)
             self._haptic(item)
-            self._show_toast(item)
+            # Quem avisou já mostrou na tela (claude-notify pelo notch): fica só som, vibração e histórico.
+            if not hints.get("x-nava-sem-toast"):
+                self._show_toast(item)
 
         return nid
 
