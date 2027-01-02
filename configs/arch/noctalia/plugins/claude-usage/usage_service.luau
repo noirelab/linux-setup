@@ -142,6 +142,11 @@ local function poll()
       sevenDayResetsAt = sevenDay and sevenDay.resets_at or nil,
       updatedAtSec = os.time(),
     })
+    -- So as porcentagens, para o notch (~/notch) mostrar sem consultar a API de novo.
+    noctalia.writeFile("~/.cache/claude-usage.json", noctalia.json.encode({
+      sessao = fiveHour and fiveHour.utilization or nil,
+      semana = sevenDay and sevenDay.utilization or nil,
+    }))
     schedule()
   end)
 end

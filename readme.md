@@ -91,6 +91,7 @@ The installer walks you through each section with y/n prompts.
 |---|---|
 | **Hyprland** | Dwindle layout, 7px gaps, opaque windows (only the kitty background is translucent, 62%), blur, shadow, smooth animations |
 | **Noctalia** | Current bar and shell: launcher, centered hub clock, capsule groups (volume, battery, tray), plus the local usage plugin. Click its bar item to pin Claude or Antigravity session and weekly usage; DeepSeek polling is off by default. The bar also runs on the vertical `HDMI-A-1` monitor, without the media widget |
+| **notch** | Notebook only. [noirelab/notch](https://github.com/noirelab/notch): the top bar folded into a notch (Rust, GTK 4), in place of the Noctalia bar. Cloned to `~/notch` and built by `setup.sh`; `notch = true` in `machine.lua` starts it. `Super+B` opens it, `Super+A` opens its notifications. Without it, the Noctalia bar stays |
 | **Nava hub** | Local Noctalia plugin that replaces the stock control center. Opened from the bar clock, volume, battery and media widgets: live performance, system shortcuts, volume with input/output device selectors, media, power, and a month calendar with Google Calendar events |
 | **Nava themes** | `nava-tema azul` (desktop) or `nava-tema brasa` (notebook), in `~/.local/bin`. Same black and white base on both (white window border, near-black terminal, B&W wallpaper `~/Pictures/wallpaper-pb.jpg`); only the accent changes, blue or red. One command switches the Noctalia palette (`palettes/Obsidiana.json` or `Brasa.json`), Hyprland border (`hypr/config/theme.lua`), the Walker launcher accent, the hub accent and the kitty background. Claude Code uses `"theme": "dark-ansi"` so its accent follows the kitty palette. Run it once after setup, then set the wallpaper with `noctalia msg wallpaper-set ~/Pictures/wallpaper-pb.jpg` |
 | **Night light** | Hub Home tile "Luz noturna" calls `noctalia msg nightlight-force-toggle`; the schedule toggle needs a location, so the forced one is used. State is local to the tile (Noctalia does not report it) |
@@ -222,6 +223,7 @@ is `HDMI-A-1` on the desktop, with `DP-1` in portrait, and `eDP-1` (built-in scr
 | `Super+Tab` | Window switcher |
 | `Super+V` | Clipboard history |
 | `Super+A` | Notifications |
+| `Super+B` | Open or close the notch (notebook) |
 | `Super+X` | Control center |
 | `Super+Z` | Settings |
 | `Super+Shift+W` | Wallpaper panel |
@@ -291,6 +293,7 @@ Interactive installer. Detects your OS and offers each section:
 5. Claude Code (rules, skills, hooks, agents, commands, settings, enabled plugins, optional gstack clone) and Antigravity (same rules and skills, converted subagents)
 6. claude-preview (clone/update, its dependencies, hook and kitty socket)
    claude-hop (clone/update, fzf, Stop hook and kitty shortcut)
+   notch (notebook only: clone/update, build and systemd unit)
 7. Dev tools (Docker + NVIDIA toolkit, Miniconda3)
    Boot: optionally disable `NetworkManager-wait-online` (Arch)
    Pacman cache: weekly `paccache.timer` (Arch)

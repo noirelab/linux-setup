@@ -142,7 +142,11 @@ hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd(noctCall .. "panel-toggle wal
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(noctCall .. "panel-toggle clipboard"))
 
 -- Notifications
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(noctCall .. "panel-toggle noirelab/hub:home notifications"))
+-- No notebook abre no notch; sem ele (desktop ou serviço parado), no painel do noctalia
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("sh -c '" .. os.getenv("HOME") .. "/notch/target/release/notch tela notificacoes 2>/dev/null || " .. noctCall .. "panel-toggle noirelab/hub:home notifications'"))
+
+-- Notch do notebook: abre e fecha (Esc também fecha)
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(os.getenv("HOME") .. "/notch/target/release/notch alternar"))
 
 -------------------------------
 ---- WORKSPACES & MONITORS ----

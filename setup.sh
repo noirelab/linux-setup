@@ -461,6 +461,28 @@ if confirm "Install/update claude-hop (jump to commands and paths of a Claude Co
     fi
 fi
 
+# --- 3.10 NOTCH (notebook only) ---
+# Top bar of the notebook, in place of the Noctalia one. Started by hypr/config/autostart.lua
+# where machine.lua has notch = true.
+if [ "$DISTRO" == "arch" ] && [ "$(machine_name)" == "notebook" ] && confirm "Install/update notch (top bar of the notebook)?"; then
+    sudo pacman -S --needed --noconfirm gtk4 gtk4-layer-shell
+    # rustup and the rust package conflict; keep whichever is already there
+    command -v cargo >/dev/null || sudo pacman -S --needed --noconfirm rust
+    if [ -d ~/notch/.git ]; then
+        git -C ~/notch pull --ff-only || echo -e "${YELLOW}notch: local changes or diverged branch, pull skipped${NC}"
+    else
+        git clone https://github.com/noirelab/notch.git ~/notch
+    fi
+    if [ -d ~/notch/.git ] && cargo build --release --locked --manifest-path ~/notch/Cargo.toml; then
+        mkdir -p ~/.config/systemd/user
+        ln -sfn ~/notch/notch.service ~/.config/systemd/user/notch.service
+        systemctl --user daemon-reload 2>/dev/null || true
+        # only if already running: on a fresh install the Hyprland autostart starts it
+        systemctl --user try-restart notch.service 2>/dev/null || true
+        echo "    - notch at $(git -C ~/notch log --oneline -1)"
+    fi
+fi
+
 # --- 4. DEV TOOLS (Docker, Nvidia, Conda) ---
 if confirm "Install Dev Tools (Docker, Nvidia Toolkit, Miniconda)?"; then
 

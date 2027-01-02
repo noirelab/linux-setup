@@ -19,6 +19,11 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("systemctl --user start awww-daemon.service")
     hl.exec_cmd("awww img " .. os.getenv("HOME") .. "/Pictures/wallpaper.jpg --outputs DP-1,HDMI-A-1")
     hl.exec_cmd("noctalia")
+    -- notch do notebook: esconde a barra do noctalia quando ele responder
+    -- restart e reset-failed: depois de um logout o servico pode ter sobrado em falha
+    if MACHINE.notch then
+        hl.exec_cmd("bash -c 'dbus-update-activation-environment --systemd --all && systemctl --user reset-failed notch.service; systemctl --user restart notch.service'")
+    end
     -- MX Master 4 vibra quando uma janela arrastada encaixa no tiling ou muda de monitor
     hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/hypr-haptic")
     hl.exec_cmd("xhost +SI:localuser:root")

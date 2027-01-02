@@ -3,7 +3,7 @@
 hl.config({
     general = {
         gaps_in = 5,
-        gaps_out = 12,
+        gaps_out = require("config.machine").gaps_out or 12,
         border_size = 2,
         extend_border_grab_area = 10,
         resize_on_border = true,
