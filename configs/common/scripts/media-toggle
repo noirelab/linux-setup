@@ -3,5 +3,5 @@
 if playerctl -a status 2>/dev/null | grep -q '^Playing'; then
   playerctl -a pause
 else
-  noctalia msg media toggle >/dev/null 2>&1 || playerctl play
+  noctalia msg media toggle >/dev/null 2>&1 || playerctl -i firefox play 2>/dev/null || playerctl play
 fi

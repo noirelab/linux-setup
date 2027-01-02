@@ -1,6 +1,36 @@
 local mainMod = "SUPER"
 local noctCall = "noctalia msg "
+local notch = os.getenv("HOME") .. "/notch/target/release/notch "
 local launchPrefix = "uwsm app -- " -- if you are not using UWSM, make this empty (e.g. "")
+
+-- No notebook as teclas de hardware não dependem do noctalia (~/notch/plano-noctalia.md, etapa 1).
+-- Os passos são os mesmos dele: 5% no volume e no brilho. O aviso na tela vem do notch.
+local cmd = {
+    volumeUp   = noctCall .. "volume-up",
+    volumeDown = noctCall .. "volume-down",
+    volumeMute = noctCall .. "volume-mute",
+    micMute    = noctCall .. "mic-mute",
+    mediaToggle = noctCall .. "media toggle",
+    mediaNext  = noctCall .. "media next",
+    mediaPrev  = noctCall .. "media previous",
+    brightUp   = noctCall .. "brightness-up",
+    brightDown = noctCall .. "brightness-down",
+    power      = noctCall .. "power-set ",
+}
+if MACHINE.notch then
+    cmd = {
+        volumeUp   = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+        volumeDown = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+        volumeMute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        micMute    = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+        mediaToggle = os.getenv("HOME") .. "/.local/bin/media-toggle",
+        mediaNext  = "playerctl -i firefox next",
+        mediaPrev  = "playerctl -i firefox previous",
+        brightUp   = "brightnessctl -q -c backlight set 5%+",
+        brightDown = "brightnessctl -q -c backlight -n6000 set 5%-", -- piso de 5% (máximo 120000): em zero a tela apaga
+        power      = "powerprofilesctl set ",
+    }
+end
 
 ---------------------------
 ---- WINDOW MANAGEMENT ----
@@ -58,12 +88,15 @@ hl.bind(mainMod .. " + G",          hl.dsp.exec_cmd("xdg-open https://gemini.goo
 hl.bind(mainMod .. " + slash",      hl.dsp.exec_cmd(launchPrefix .. "discord"))
 hl.bind(mainMod .. " + S",          hl.dsp.exec_cmd(launchPrefix .. "spotify"))
 hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(launchPrefix .. TERMINAL .. " -e btop"))
-hl.bind(mainMod .. " + Z",          hl.dsp.exec_cmd(noctCall .. "settings-toggle"))
-hl.bind(mainMod .. " + X",          hl.dsp.exec_cmd(noctCall .. "panel-toggle control-center"))
+if not MACHINE.notch then
+    hl.bind(mainMod .. " + Z",      hl.dsp.exec_cmd(noctCall .. "settings-toggle"))
+end
+-- No notebook abrem no notch; sem ele (desktop ou serviço parado), no painel do noctalia
+hl.bind(mainMod .. " + X",          hl.dsp.exec_cmd("sh -c '" .. notch .. "tela inicio 2>/dev/null || " .. noctCall .. "panel-toggle control-center'"))
+hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd("sh -c '" .. notch .. "tela energia 2>/dev/null || " .. noctCall .. "panel-toggle session'"))
 hl.bind(mainMod .. " + Space",      hl.dsp.exec_cmd("walker"))
 hl.bind(mainMod .. " + period",     hl.dsp.exec_cmd(noctCall .. "panel-toggle launcher /emo"))
 hl.bind(mainMod .. " + L",          hl.dsp.exec_cmd(noctCall .. "session lock"))
-hl.bind(mainMod .. " + ALT + C",    hl.dsp.exec_cmd(noctCall .. "panel-toggle session"))
 
 ---------------------------
 ---- HARDWARE CONTROLS ----
@@ -74,8 +107,8 @@ local knobDevices = {
     "compx-2.4g-wireless-receiver-consumer-control", -- receptor 2.4G
     "by-tech-gaming-keyboard-consumer-control",      -- cabo
 }
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(noctCall .. "volume-up"),   { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(noctCall .. "volume-down"), { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(cmd.volumeUp),   { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(cmd.volumeDown), { locked = true, repeating = true, device = { inclusive = false, list = knobDevices } })
 -- No AULA F99 Pro, o giro do knob e Fn+F11/F12 enviam a mesma tecla pelo mesmo dispositivo; só a duração
 -- difere (medido: giro até 20 ms, dedo a partir de 50 ms). Soltou antes do corte: scroll. Segurou: volume.
 local knobCutoffMs, holdDelayMs, holdRepeatMs = 35, 400, 60
@@ -94,7 +127,7 @@ local function bindKnob(key, volumeCmd, wheelStep)
             if press ~= current or steps >= maxSteps then return end
             steps = steps + 1
             isTap = false
-            hl.exec_cmd(noctCall .. volumeCmd)
+            hl.exec_cmd(volumeCmd)
             hl.timer(function() volume(holdRepeatMs) end, { timeout = nextMs, type = "oneshot" })
         end
         hl.timer(function() volume(holdDelayMs) end, { timeout = knobCutoffMs, type = "oneshot" })
@@ -105,25 +138,25 @@ local function bindKnob(key, volumeCmd, wheelStep)
         isTap = false
     end, { locked = true, release = true, transparent = true, device = opts })
 end
-bindKnob("XF86AudioRaiseVolume", "volume-up", 1)    -- horário sobe
-bindKnob("XF86AudioLowerVolume", "volume-down", -1) -- anti-horário desce
+bindKnob("XF86AudioRaiseVolume", cmd.volumeUp, 1)    -- horário sobe
+bindKnob("XF86AudioLowerVolume", cmd.volumeDown, -1) -- anti-horário desce
 -- O clique do knob do AULA F99 envia XF86AudioMute: nele vira play/pause, nos demais teclados segue mudo
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "volume-mute"), { locked = true, device = { inclusive = false, list = knobDevices } })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(noctCall .. "media toggle"), { locked = true, device = { inclusive = true, list = knobDevices } })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd(noctCall .. "mic-mute"),    { locked = true })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(cmd.volumeMute), { locked = true, device = { inclusive = false, list = knobDevices } })
+hl.bind("XF86AudioMute",        hl.dsp.exec_cmd(cmd.mediaToggle), { locked = true, device = { inclusive = true, list = knobDevices } })
+hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd(cmd.micMute),    { locked = true })
 
 -- Media
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd(noctCall .. "media toggle"),   { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd(noctCall .. "media toggle"),   { locked = true })
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd(noctCall .. "media next"),     { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd(noctCall .. "media previous"), { locked = true })
+hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd(cmd.mediaToggle),   { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd(cmd.mediaToggle),   { locked = true })
+hl.bind("XF86AudioNext",  hl.dsp.exec_cmd(cmd.mediaNext),     { locked = true })
+hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd(cmd.mediaPrev), { locked = true })
 
 -- Brightness
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(noctCall .. "brightness-up"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(noctCall .. "brightness-down"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(cmd.brightUp),   { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(cmd.brightDown), { locked = true, repeating = true })
 
 -- Energia: alterna entre normal (balanced) e economia (power-saver)
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("sh -c 'if powerprofilesctl get | grep -q power-saver; then " .. noctCall .. "power-set balanced; else " .. noctCall .. "power-set power-saver; fi'"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("sh -c 'if powerprofilesctl get | grep -q power-saver; then " .. cmd.power .. "balanced; else " .. cmd.power .. "power-saver; fi'"))
 
 -------------------
 ---- UTILITIES ----
